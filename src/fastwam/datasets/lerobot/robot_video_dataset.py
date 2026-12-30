@@ -47,6 +47,7 @@ class RobotVideoDataset(torch.utils.data.Dataset):
         override_instruction: Optional[str] = None, # whether to hardcode a specific instruction for all samples, for debugging
         tolerance_s: Optional[float] = None,
         video_backend: Optional[str] = None,
+        recast_augmentation: Optional[dict] = None,
     ):
         self.lerobot_dataset = self.base_dataset_cls(
             dataset_dirs=dataset_dirs,
@@ -88,6 +89,16 @@ class RobotVideoDataset(torch.utils.data.Dataset):
         self.crop_transform = CenterCrop(
             args={"img_w": self.video_size[1], "img_h": self.video_size[0]},
         )
+        self.recast_augmentation = None
+        if is_training_set and recast_augmentation is not None:
+            from ..recast_augmentation import ReCASTVideoAugmentation
+
+            aug_cfg = (
+                OmegaConf.to_container(recast_augmentation, resolve=True)
+                if isinstance(recast_augmentation, DictConfig)
+                else recast_augmentation
+            )
+            self.recast_augmentation = ReCASTVideoAugmentation.from_config(aug_cfg)
         self.normalize_transform = Normalize(
             args={"mean": 0.5, "std": 0.5},
         )
@@ -289,4 +300,6 @@ class RobotVideoDataset(torch.utils.data.Dataset):
             print(traceback.format_exc())
             random_idx = np.random.randint(len(self))
             data = self._get(random_idx)
+        if self.recast_augmentation is not None:
+            data = self.recast_augmentation(data)
         return data

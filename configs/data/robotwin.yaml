@@ -1,7 +1,7 @@
 train:
   _target_: fastwam.datasets.lerobot.robot_video_dataset.RobotVideoDataset
   dataset_dirs:
-    - ./data/robotwin2.0/robotwin2.0
+    - ${oc.env:RECAST_ROBOTWIN_DATA_DIR,./data/robotwin2.0}
   shape_meta:
     images:
       - key: cam_high
@@ -28,7 +28,7 @@ train:
   camera_key: null
   val_set_proportion: 0.01
   is_training_set: true
-  pretrained_norm_stats: ./data/robotwin2.0/dataset_stats.json
+  pretrained_norm_stats: ${oc.env:RECAST_ROBOTWIN_NORM_STATS,./data/robotwin2.0/dataset_stats.json}
   skip_padding_as_possible: false
   concat_multi_camera: "robotwin"
   processor:
@@ -58,13 +58,38 @@ train:
       - _target_: fastwam.datasets.lerobot.transforms.image.ToTensor
       - _target_: torchvision.transforms.Resize
         size: [240, 320]
-  text_embedding_cache_dir: ./data/text_embeds_cache/robotwin
+  text_embedding_cache_dir: ${oc.env:RECAST_TEXT_CACHE_DIR,./data/text_embeds_cache/robotwin}
   context_len: 128
+  # ReCAST-WAM clip-consistent RGB augmentation chain (training only).
+  recast_augmentation:
+    enabled: false
+    color_jitter:
+      enabled: true
+      brightness: 0.2
+      contrast: 0.2
+      saturation: 0.2
+      hue: 0.0
+    clip_augmentation:
+      enabled: true
+      p: 0.8
+      brightness: 0.1
+      contrast: 0.1
+      saturation: 0.1
+      hue: 0.02
+      gamma_range: [0.9, 1.1]
+      exposure_ev_range: [-0.1, 0.1]
+      gaussian_noise_std: 0.01
+      crop_scale: [0.95, 1.0]
+      rotation_degrees: 3.0
+      rotation_fill: 0.5
+    photo_augmentation:
+      enabled: true
+      p: 1.0
 
 val:
   _target_: fastwam.datasets.lerobot.robot_video_dataset.RobotVideoDataset
   dataset_dirs:
-    - ./data/robotwin2.0/robotwin2.0/
+    - ${oc.env:RECAST_ROBOTWIN_DATA_DIR,./data/robotwin2.0}
   shape_meta:
     images:
       - key: cam_high
@@ -91,7 +116,7 @@ val:
   camera_key: null
   val_set_proportion: 0.01
   is_training_set: false
-  pretrained_norm_stats: ./data/robotwin2.0/dataset_stats.json
+  pretrained_norm_stats: ${oc.env:RECAST_ROBOTWIN_NORM_STATS,./data/robotwin2.0/dataset_stats.json}
   skip_padding_as_possible: false
   concat_multi_camera: "robotwin"
   processor:
@@ -121,5 +146,5 @@ val:
       - _target_: fastwam.datasets.lerobot.transforms.image.ToTensor
       - _target_: torchvision.transforms.Resize
         size: [240, 320]
-  text_embedding_cache_dir: ./data/text_embeds_cache/robotwin
+  text_embedding_cache_dir: ${oc.env:RECAST_TEXT_CACHE_DIR,./data/text_embeds_cache/robotwin}
   context_len: 128

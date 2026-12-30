@@ -410,10 +410,15 @@ class Wan22Trainer:
         eval_index = torch.randint(0, len(self.val_dataset), (1,), generator=rng).item()
         sample = self._to_batched_eval_sample(self.val_dataset[eval_index])
 
-        # 1. training loss
-        with self.accelerator.autocast():
-            val_loss, _ = model.training_loss(sample)
-            val_loss = val_loss.float().item()
+        # 1. training loss (never run ReCAST mixup during validation)
+        prev_val_flag = getattr(model, "_recast_validating", False)
+        model._recast_validating = True
+        try:
+            with self.accelerator.autocast():
+                val_loss, _ = model.training_loss(sample)
+                val_loss = val_loss.float().item()
+        finally:
+            model._recast_validating = prev_val_flag
         
         prompt = sample["prompt"][0]
         video0 = sample["video"][0] # Tensor [3, T, H, W] in (-1, 1)

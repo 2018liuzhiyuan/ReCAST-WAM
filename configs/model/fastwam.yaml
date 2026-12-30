@@ -57,3 +57,10 @@ action_scheduler:
 
 loss:
   lambda_action: 1.0
+
+# ReCAST-WAM current-observation RGB mixup (training only; separate VAE encode).
+recast_mixup:
+  enabled: false
+  alpha_min: 0.0
+  alpha_max: 0.4
+  seed: ${seed}

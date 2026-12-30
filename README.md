@@ -1,3 +1,28 @@
+# ReCAST-WAM — FastWAM Branch
+
+> **ReCAST-WAM: Rethinking Conditioning and Supervision Targets for Robust World-Action Modeling** ([arXiv:2612.46953](https://arxiv.org/abs/2612.46953))
+>
+> This branch integrates ReCAST-WAM cleanly onto official [FastWAM](https://github.com/yuantianyuan01/FastWAM) (`7faa711`).
+> For the full method overview and the **Agent Adaptation Guide**, see the [`main`](../../tree/main) branch ([`docs/METHOD.md`](../../blob/main/docs/METHOD.md), [`docs/AGENT_ADAPTATION_GUIDE.md`](../../blob/main/docs/AGENT_ADAPTATION_GUIDE.md)).
+
+> **License**: ReCAST-WAM additions and modifications are owned by the ReCAST-WAM Authors (HCP Lab, Sun Yat-sen University) and licensed under **[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)** (free for both academic and commercial use by all non-excluded parties); upstream code retains its original license in `LICENSES/FastWAM-LICENSE.txt`.
+
+### Quick Start (ReCAST-WAM on RoboTwin 2.0)
+
+```bash
+export RECAST_ROBOTWIN_DATA_DIR=/path/to/robotwin2.0
+export RECAST_ROBOTWIN_NORM_STATS=/path/to/robotwin2.0/dataset_stats.json
+export RECAST_TEXT_CACHE_DIR=/path/to/text_embeds_cache/robotwin
+export RECAST_OUTPUT_DIR=./runs/recast_fastwam_robotwin
+export NUM_GPUS=8
+
+bash scripts/train_recast_robotwin.sh
+```
+
+Toggle any component via Hydra overrides (`data.train.recast_augmentation.{color_jitter,clip_augmentation,photo_augmentation}.enabled`, `model.recast_mixup.enabled`).
+
+---
+
 # FastWAM
 
 Official codebase for **Fast-WAM: Do World Action Models Need Test-time Future Imagination?**

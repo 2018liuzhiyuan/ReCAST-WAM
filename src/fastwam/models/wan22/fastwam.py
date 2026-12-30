@@ -39,6 +39,7 @@ class FastWAM(torch.nn.Module):
         loss_lambda_video: float = 1.0,
         loss_lambda_action: float = 1.0,
         compile_training_denoise: bool = False,
+        recast_mixup: dict[str, Any] | None = None,
     ):
         super().__init__()
         self.video_expert = video_expert
@@ -88,6 +89,17 @@ class FastWAM(torch.nn.Module):
         self.compile_training_denoise = bool(compile_training_denoise)
         self.mot.compile_training_layers = self.compile_training_denoise
 
+        from ...recast_mixup import validate_recast_mixup_config
+
+        (
+            self.recast_mixup_enabled,
+            self.recast_alpha_min,
+            self.recast_alpha_max,
+            self.recast_seed,
+        ) = validate_recast_mixup_config(recast_mixup)
+        self._recast_micro_step = 0
+        self._recast_validating = False
+
         self.to(self.device)
 
     @classmethod
@@ -115,6 +127,7 @@ class FastWAM(torch.nn.Module):
         loss_lambda_video: float = 1.0,
         loss_lambda_action: float = 1.0,
         compile_training_denoise: bool = False,
+        recast_mixup: dict[str, Any] | None = None,
     ):
         if video_dit_config is None:
             raise ValueError("`video_dit_config` is required for FastWAM.from_wan22_pretrained().")
@@ -173,6 +186,7 @@ class FastWAM(torch.nn.Module):
             loss_lambda_video=loss_lambda_video,
             loss_lambda_action=loss_lambda_action,
             compile_training_denoise=compile_training_denoise,
+            recast_mixup=recast_mixup,
         )
         model.model_paths = {
             "video_dit": components.dit_path,
@@ -520,7 +534,25 @@ class FastWAM(torch.nn.Module):
         )
 
     def training_loss(self, sample, tiled: bool = False):
+        # Encode the untouched augmented anchor clip first so future targets stay unmixed.
         inputs = self.build_inputs(sample, tiled=tiled)
+        recast_metrics: dict[str, float] = {}
+        if self.recast_mixup_enabled and self.mot.training and not self._recast_validating:
+            from ...recast_mixup import recast_step_seed, replace_first_frame_condition
+
+            call = self._recast_micro_step
+            self._recast_micro_step = call + 1
+            rank = torch.distributed.get_rank() if torch.distributed.is_initialized() else 0
+            seed = recast_step_seed(self.recast_seed, rank, call)
+            inputs, recast_metrics = replace_first_frame_condition(
+                self,
+                inputs,
+                sample,
+                seed,
+                tiled=tiled,
+                alpha_min=self.recast_alpha_min,
+                alpha_max=self.recast_alpha_max,
+            )
         input_latents = inputs["input_latents"]
         batch_size = input_latents.shape[0]
         context = inputs["context"]
@@ -604,6 +636,7 @@ class FastWAM(torch.nn.Module):
         loss_dict = {
             "loss_video": self.loss_lambda_video * float(loss_video.detach().item()),
             "loss_action": self.loss_lambda_action * float(loss_action.detach().item()),
+            **recast_metrics,
         }
         return loss_total, loss_dict
 

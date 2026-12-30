@@ -1,0 +1,36 @@
+# @package _global_
+# ReCAST-WAM full recipe on FastWAM (RoboTwin 2.0 Clean-50).
+# Chain: Color Jitter -> ClipAug -> RandAugment-Photo -> Current-Frame RGB Mixup (separate VAE encode).
+
+defaults:
+  - /data: robotwin
+  - /model: fastwam
+  - _self_
+
+seed: 42
+batch_size: 8
+gradient_accumulation_steps: 4
+num_epochs: 5
+learning_rate: 1.0e-4
+weight_decay: 0.01
+lr_scheduler_type: cosine
+mixed_precision: bf16
+output_dir: ${oc.env:RECAST_OUTPUT_DIR,./runs/recast_fastwam_robotwin}
+
+data:
+  train:
+    recast_augmentation:
+      enabled: true
+      color_jitter:
+        enabled: true
+      clip_augmentation:
+        enabled: true
+      photo_augmentation:
+        enabled: true
+
+model:
+  recast_mixup:
+    enabled: true
+    alpha_min: 0.0
+    alpha_max: 0.4
+    seed: ${seed}
