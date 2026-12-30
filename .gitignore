@@ -26,3 +26,6 @@ wandb/
 *.pth
 *.pt
 *.safetensors
+
+# Ignore all test suites in the public release
+tests/

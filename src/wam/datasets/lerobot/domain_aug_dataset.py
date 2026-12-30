@@ -1,4 +1,5 @@
 """Train-only RGB illumination proxies; no simulator or action-label changes."""
+import json
 import math
 
 import torch
@@ -95,3 +96,85 @@ class DomainAugmentedRobotVideoDataset(RobotVideoDataset):
             return pixels.mul(255.).round().clamp(0, 255).to(torch.uint8)
         images = apply_domain(images.unsqueeze(1), self._domain_params).squeeze(1)
         return super()._apply_color_jitter_to_vlm_images(images, params)
+
+
+class OpenWAMAugmentedRobotVideoDataset(DomainAugmentedRobotVideoDataset):
+    """ReCAST-WAM clip-consistent Color -> ClipAug -> PhotoAug synchronized across memory/window/VLM."""
+
+    def __init__(
+        self,
+        image_clip_augmentation=None,
+        image_photo_augmentation=None,
+        gpu_rgb_augmentation=False,
+        **kwargs,
+    ):
+        from .rgb_augmentation import RGBClipPipeline
+
+        self.rgb_pipeline = RGBClipPipeline(image_clip_augmentation, image_photo_augmentation)
+        self.gpu_rgb_augmentation = bool(gpu_rgb_augmentation)
+        super().__init__(**kwargs)
+        self.rgb_pipeline_enabled = self.rgb_pipeline.clip is not None or self.rgb_pipeline.photo is not None
+
+    def _get(self, *args, **kwargs):
+        data = super()._get(*args, **kwargs)
+        if self.gpu_rgb_augmentation and self.is_training_set:
+            data["gpu_rgb_params"] = self._gpu_rgb_params
+        return data
+
+    def _format_video_window(
+        self,
+        video,
+        color_jitter_params=None,
+        camera_jitter_params=None,
+        sensor_noise_params=None,
+    ):
+        if self.gpu_rgb_augmentation and self.is_training_set:
+            if video.ndim != 5 or video.shape[2] != 3 or not video.is_floating_point():
+                raise ValueError("Deferred RGB expects float [V, T, 3, H, W]")
+            return video.permute(0, 2, 1, 3, 4).contiguous()
+        return super()._format_video_window(
+            video, color_jitter_params, camera_jitter_params, sensor_noise_params
+        )
+
+    def _augment_raw_rgb_sample(
+        self,
+        sample,
+        color_jitter_params,
+        camera_jitter_params=None,
+        sensor_noise_params=None,
+    ):
+        if getattr(self, "gpu_rgb_augmentation", False) and self.is_training_set:
+            self._gpu_rgb_params = json.dumps(
+                dict(
+                    seed=int(torch.randint(2**31 - 1, ())),
+                    color=color_jitter_params,
+                    camera=camera_jitter_params,
+                    domain=self._domain_params,
+                    sensor=sensor_noise_params,
+                )
+            )
+            return sample, None
+        if not self.is_training_set or not self.rgb_pipeline_enabled:
+            return sample, color_jitter_params
+        video = sample["pixel_values"]
+        if video.ndim != 5 or video.shape[2] != 3:
+            raise ValueError("ClipAug/PhotoAug require [V, T, 3, H, W] RGB")
+        seed = int(torch.randint(2**31 - 1, ()))
+        video = RobotVideoDataset._apply_color_jitter_to_video(self, video, color_jitter_params)
+        result = dict(sample)
+        result["pixel_values"] = torch.stack([self.rgb_pipeline.apply(view, seed) for view in video])
+        if "vlm_current_images" in sample:
+            images = sample["vlm_current_images"]
+            if images.dtype != torch.uint8 or images.ndim != 4 or tuple(images.shape[:2]) != (video.shape[0], 3):
+                raise ValueError("Expected raw uint8 VLM images [V, 3, H, W] matching video views")
+            pixels = images.float().div(255).unsqueeze(1)
+            if self.apply_color_jitter_to_vlm:
+                pixels = RobotVideoDataset._apply_color_jitter_to_video(self, pixels, color_jitter_params)
+            result["vlm_current_images"] = (
+                torch.stack([self.rgb_pipeline.apply(view, seed)[0] for view in pixels])
+                .mul(255)
+                .round()
+                .clamp(0, 255)
+                .to(torch.uint8)
+            )
+        return result, None

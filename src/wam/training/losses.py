@@ -538,6 +538,11 @@ def frame_training_loss(model, sample, tiled: bool = False, global_step: int | N
         input_latents = input_latents.masked_fill(~latent_valid, 0.0)
         anchor_latents = anchor_latents.masked_fill(~latent_valid, 0.0)
         recent_latents = recent_latents.masked_fill(~latent_valid, 0.0)
+    from .rgb_mixup import mix_current_rgb
+
+    current_condition, rgb_mixup_weights = mix_current_rgb(model, inputs, sample, tiled=tiled)
+    if latent_spatial_valid_mask is not None:
+        current_condition = current_condition.masked_fill(~latent_spatial_valid_mask[:, None, None], 0.0)
     vlm_pack = build_frame_vlm_pack(model, inputs=inputs)
 
     batch_size = int(input_latents.shape[0])
@@ -594,7 +599,7 @@ def frame_training_loss(model, sample, tiled: bool = False, global_step: int | N
         latent_valid = latent_spatial_valid_mask[:, None, None]
         noisy_window = noisy_window.masked_fill(~latent_valid, 0.0)
         target_window = target_window.masked_fill(~latent_valid, 0.0)
-    noisy_window[:, :, :1] = input_latents[:, :, :1]
+    noisy_window[:, :, :1] = current_condition
     video_latents = torch.cat(
         [anchor_latents, recent_latents, noisy_window], dim=2
     )
@@ -997,6 +1002,8 @@ def frame_training_loss(model, sample, tiled: bool = False, global_step: int | N
         + track_weight * loss_track_raw
     )
     loss_dict = {
+        "rgb_mixup_alpha_mean": rgb_mixup_weights.mean().detach(),
+        "rgb_mixup_active_fraction": (rgb_mixup_weights > 0).float().mean().detach(),
         "loss_video": model.loss_lambda_video * loss_video.detach(),
         "loss_action": model.loss_lambda_action * loss_action.detach(),
         "loss_future_delta": model.loss_lambda_future_delta

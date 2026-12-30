@@ -18,6 +18,8 @@ eval_max_videos: 0
 gradient_accumulation_steps: 2
 weight_decay: 0.01
 model:
+  rgb_mixup:
+    enabled: true
   mot_checkpoint_mixed_attn: true
   mot_checkpoint_layer_stride: 1
   action_dit_pretrained_path: null

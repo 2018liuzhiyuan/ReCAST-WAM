@@ -41,7 +41,8 @@ class WAMTrainer:
         accelerator: Accelerator | None = None,
         cache_runtime: CacheRuntimeBindings | None = None,
     ):
-        self.model = WAMTrainingModule(model)
+        gpu_config = cfg.data.train if cfg.data.train.get("gpu_rgb_augmentation", False) else None
+        self.model = WAMTrainingModule(model, rgb_gpu_config=gpu_config)
         self.train_dataset = train_dataset
         self.val_dataset = val_dataset
         self.cache_runtime = cache_runtime or CacheRuntimeBindings.disabled()

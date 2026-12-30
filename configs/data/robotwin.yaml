@@ -1,5 +1,6 @@
 train:
-  _target_: wam.datasets.lerobot.domain_aug_dataset.DomainAugmentedRobotVideoDataset
+  _target_: wam.datasets.lerobot.domain_aug_dataset.OpenWAMAugmentedRobotVideoDataset
+  gpu_rgb_augmentation: false
   dataset_dirs:
   - ${paths.robotwin}
   shape_meta:
@@ -145,6 +146,22 @@ train:
     saturation: 0.25
     gamma: 0.1
     apply_to_vlm: true
+  # ReCAST-WAM clip-consistent augmentation shared across episode frames, views, and VLM.
+  image_clip_augmentation:
+    enabled: true
+    p: 0.8
+    brightness: 0.1
+    contrast: 0.1
+    saturation: 0.1
+    hue: 0.02
+    gamma_range: [0.9, 1.1]
+    exposure_ev_range: [-0.1, 0.1]
+    gaussian_noise_std: 0.01
+    crop_scale: [0.95, 1.0]
+    rotation_degrees: 3.0
+    rotation_fill: 0.5
+  image_photo_augmentation:
+    enabled: true
   image_domain_jitter:
     enabled: true
     rgb_prob: 0.7

@@ -43,8 +43,10 @@ class WAM(torch.nn.Module):
         memory: Optional[dict[str, Any]] = None,
         future_delta: Optional[dict[str, Any]] = None,
         distillation: Optional[dict[str, Any]] = None,
+        rgb_mixup: Optional[dict[str, Any]] = None,
     ):
         super().__init__()
+        self.rgb_mixup_cfg = dict(rgb_mixup or {})
         self.mot = mot
         if (
             self.video_expert is not video_expert

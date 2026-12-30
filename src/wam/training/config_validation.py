@@ -52,9 +52,24 @@ def validate_training_config(cfg: DictConfig | dict[str, Any]) -> None:
             raise ValueError("Compiled VLM conditioning requires positive model.mot_compile_action_context_pad_to.")
     cache_mode = str(_select(cfg, "video_latent_cache", "off"))
     if cache_mode != "off":
-        for name in ("image_color_jitter", "image_camera_jitter", "image_sensor_noise", "image_domain_jitter"):
+        for name in ("image_color_jitter", "image_camera_jitter", "image_sensor_noise", "image_domain_jitter", "image_clip_augmentation", "image_photo_augmentation"):
             if bool(_select(cfg, f"data.train.{name}.enabled", False)):
                 raise ValueError(f"Offline encoder artifacts require deterministic images; data.train.{name} is enabled.")
+
+    from .rgb_mixup import validate_rgb_mixup
+
+    mixup = _select(cfg, "model.rgb_mixup", {}) or {}
+    validate_rgb_mixup(mixup)
+    rgb_aug = any(
+        bool(_select(cfg, f"data.train.{name}.enabled", False))
+        for name in ("image_clip_augmentation", "image_photo_augmentation")
+    )
+    if rgb_aug and _select(cfg, "data.train._target_") != "wam.datasets.lerobot.domain_aug_dataset.OpenWAMAugmentedRobotVideoDataset":
+        raise ValueError("ClipAug/PhotoAug require OpenWAMAugmentedRobotVideoDataset")
+    if cache_mode != "off" and bool(mixup.get("enabled", False)):
+        raise ValueError("RGBMixup requires online RGB/VAE encoding")
+    if bool(_select(cfg, "model.distillation.enabled", False)) and (rgb_aug or mixup.get("enabled", False)):
+        raise ValueError("RGB augmentations require explicit alignment with cached 4D teacher features")
 
     if bool(_select(cfg, "model.memory.enabled", False)):
         raise ValueError(

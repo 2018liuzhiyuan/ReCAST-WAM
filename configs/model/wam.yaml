@@ -97,3 +97,9 @@ memory:
     num_anchor_frames: 1
     num_recent_frames: 1
     deduplicate_identical_anchor_batch: true
+
+# ReCAST-WAM current-observation RGB mixup (training only; VLM and memory stay unmixed).
+rgb_mixup:
+  enabled: false
+  alpha_min: 0.0
+  alpha_max: 0.4

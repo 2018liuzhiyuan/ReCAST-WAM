@@ -1219,6 +1219,25 @@ class WanVideoVAE(nn.Module):
 
 
     def encode(self, videos, device, tiled=False, tile_size=(34, 34), tile_stride=(18, 16)):
+        batch_size = int(getattr(self, "encode_batch_size", 1))
+        if batch_size <= 0:
+            raise ValueError("VAE encode_batch_size must be positive")
+        if batch_size > 1:
+            if (
+                not isinstance(videos, torch.Tensor)
+                or videos.ndim != 5
+                or videos.shape[1] != 3
+                or not videos.is_floating_point()
+                or videos.layout != torch.strided
+            ):
+                raise ValueError("Batched VAE expects strided float [B,3,T,H,W]")
+            if tiled:
+                raise NotImplementedError("Batched tiled VAE encoding is unsupported")
+            # Batch independent clips along B; never concatenate across episode time T.
+            return torch.cat(
+                [self.single_encode(chunk, device) for chunk in videos.split(batch_size, dim=0)],
+                dim=0,
+            )
         # videos = [video.to("cpu") for video in videos]
         hidden_states = []
         for video in videos:

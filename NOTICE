@@ -12,3 +12,8 @@ The Apache License 2.0 text is in LICENSES/Apache-2.0.txt. Component-specific
 attribution and licenses also accompany tools/4D_distillation,
 eval/robotwin and eval/robodojo. External models, datasets, simulators
 and robot assets retain their own licenses.
+
+- ReCAST-WAM ClipAug, photometric RandAugment, and current-RGB mixup:
+  src/wam/datasets/lerobot/rgb_augmentation.py, src/wam/training/gpu_rgb.py,
+  src/wam/training/rgb_mixup.py — adapted from OpenWAM
+  (https://github.com/OpenWAM-Official/OpenWAM, MIT; LICENSES/OpenWAM.txt).

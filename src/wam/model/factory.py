@@ -68,6 +68,7 @@ def build_wam_from_wan22(
     memory: Optional[dict[str, Any]] = None,
     future_delta: Optional[dict[str, Any]] = None,
     distillation: Optional[dict[str, Any]] = None,
+    rgb_mixup: Optional[dict[str, Any]] = None,
 ):
     if video_dit_config is None:
         raise ValueError("`video_dit_config` is required by build_wam_from_wan22().")
@@ -143,6 +144,7 @@ def build_wam_from_wan22(
         memory=memory,
         future_delta=future_delta,
         distillation=distillation,
+        rgb_mixup=rgb_mixup,
     )
     model.model_paths = {
         "video_dit": components.dit_path,
@@ -180,6 +182,7 @@ def create_wam(
     memory=None,
     future_delta=None,
     distillation=None,
+    rgb_mixup=None,
     mot_checkpoint_mixed_attn: bool = True,
     mot_checkpoint_layer_stride: int = 1,
     mot_attention_backend: str = "flex",
@@ -204,6 +207,7 @@ def create_wam(
     memory = _as_dict(memory, name="memory")
     future_delta = _as_dict(future_delta, name="future_delta")
     distillation = _as_dict(distillation, name="distillation")
+    rgb_mixup = _as_dict(rgb_mixup, name="rgb_mixup")
 
     required_scheduler_keys = {"train_shift", "infer_shift", "num_train_timesteps"}
     missing_keys = required_scheduler_keys - set(action_scheduler)
@@ -248,4 +252,5 @@ def create_wam(
         memory=memory,
         future_delta=future_delta,
         distillation=distillation,
+        rgb_mixup=rgb_mixup,
     )

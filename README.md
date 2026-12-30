@@ -1,3 +1,32 @@
+# ReCAST-WAM — InternW0-Delta Branch
+
+> **ReCAST-WAM: Rethinking Conditioning and Supervision Targets for Robust World-Action Modeling** ([arXiv:2612.46953](https://arxiv.org/abs/2612.46953))
+>
+> This branch integrates ReCAST-WAM cleanly onto official [InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`).
+> For the full method overview and the **Agent Adaptation Guide**, see the [`main`](../../tree/main) branch ([`docs/METHOD.md`](../../blob/main/docs/METHOD.md), [`docs/AGENT_ADAPTATION_GUIDE.md`](../../blob/main/docs/AGENT_ADAPTATION_GUIDE.md)) and [`docs/rgb_augmentation.md`](docs/rgb_augmentation.md).
+
+> **License**: ReCAST-WAM additions and modifications are owned by the ReCAST-WAM Authors (HCP Lab, Sun Yat-sen University) and licensed under **[MIT + NO CLAUDE (MITNC-1.0)](LICENSE)** (free for both academic and commercial use by all non-excluded parties); upstream code retains its original license in `LICENSES/InternW0-Delta-LICENSE.txt`.
+
+### Quick Start (ReCAST-WAM on RoboTwin 2.0)
+
+ReCAST-WAM (`Color Jitter -> ClipAug -> RandAugment-Photo -> Current-Frame RGB Mixup`) is enabled by default in `configs/data/robotwin.yaml` and `configs/task/robotwin.yaml`:
+
+```bash
+bash run.sh robotwin
+```
+
+Toggle any stage independently via Hydra overrides:
+
+```bash
+bash run.sh robotwin data.train.image_color_jitter.enabled=false
+bash run.sh robotwin data.train.image_clip_augmentation.enabled=false
+bash run.sh robotwin data.train.image_photo_augmentation.enabled=false
+bash run.sh robotwin model.rgb_mixup.enabled=false
+```
+
+
+---
+
 <p align="center">
   <img src="assets/readme/logo.png" alt="InternW0-Δ" width="760">
 </p>

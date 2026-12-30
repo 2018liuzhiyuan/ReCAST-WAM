@@ -933,6 +933,15 @@ class RobotVideoDataset(torch.utils.data.Dataset):
             f"got {tuple(video.shape)}"
         )
 
+    def _augment_raw_rgb_sample(
+        self,
+        sample,
+        color_jitter_params,
+        camera_jitter_params=None,
+        sensor_noise_params=None,
+    ):
+        return sample, color_jitter_params
+
     def _get(self, idx):
         idx = int(idx)
         color_jitter_params = self._sample_color_jitter_params()
@@ -994,6 +1003,9 @@ class RobotVideoDataset(torch.utils.data.Dataset):
             memory_count + int(self.num_frames),
         )
 
+        sample, color_jitter_params = self._augment_raw_rgb_sample(
+            sample, color_jitter_params, camera_jitter_params, sensor_noise_params
+        )
         video_full = sample["pixel_values"]
         recent_video_raw = self._slice_video_time(
             video_full,
@@ -1119,7 +1131,9 @@ class RobotVideoDataset(torch.utils.data.Dataset):
             data["proprio_dim_is_pad"] = sample["proprio_dim_is_pad"]
         if "vlm_current_images" in sample:
             images = sample["vlm_current_images"]
-            if self.sync_vlm_color_jitter or self.sync_vlm_camera_jitter:
+            if getattr(self, "gpu_rgb_augmentation", False):
+                data["vlm_current_images"] = images
+            elif self.sync_vlm_color_jitter or self.sync_vlm_camera_jitter:
                 images = self._format_vlm_color(images, color_jitter_params)
                 images = self._format_vlm_camera(images, camera_jitter_params, sensor_noise_params)
                 data["vlm_current_images"] = images

@@ -127,6 +127,7 @@ def run_training(
     model_dtype = _mixed_precision_to_model_dtype(mixed_precision)
     train_ds, val_ds = build_datasets(cfg.data)
     model = instantiate(cfg.model, model_dtype=model_dtype, device=str(init_device))
+    model.vae.encode_batch_size = int(cfg.get("vae_encode_batch_size", 1))
     cache_runtime = cache_manager.prepare_training(
         model=model,
         datasets={"train": train_ds, "validation": val_ds},
