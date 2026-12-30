@@ -1,0 +1,34 @@
+# @package _global_
+# ReCAST-WAM full recipe on OpenWAM (RoboTwin 2.0 Clean-50 -> Random generalization).
+# Chain: Color Jitter -> ClipAug -> RandAugment-Photo -> Current-Frame RGB Mixup (separate VAE encode).
+
+defaults:
+  - train
+  - _self_
+
+dataloader:
+  dataset_dir: ${oc.env:RECAST_ROBOTWIN_DATA_DIR,./data/robotwin}
+  variant: clean_50
+  color_jitter:
+    enabled: true
+  augmentation:
+    enabled: true
+  photo_augmentation:
+    enabled: true
+
+training:
+  num_epochs: 5
+  batch_size: 4
+  gradient_accumulation_steps: 8
+  learning_rate: 1e-4
+  mixed_precision: bf16
+  zero_stage: 2
+  output_path: ${oc.env:RECAST_OUTPUT_DIR,./outputs/recast_openwam_robotwin}
+  recast_mixup:
+    enabled: true
+    alpha_min: 0.0
+    alpha_max: 0.4
+
+project:
+  name: recast-wam-openwam
+  seed: 42

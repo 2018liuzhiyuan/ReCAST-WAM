@@ -1,545 +1,248 @@
-<p align="center">
-  <img src="assets/repo_images/openwam_title.png" alt="OpenWAM" width="60%">
+<div align="center">
+
+<h1>ReCAST-WAM: Rethinking Conditioning and Supervision Targets<br>for Robust World-Action Modeling</h1>
+
+<p><strong><em>Perturb the Present. Preserve the Future.</em></strong></p>
+
+<p>
+  <strong>English</strong> &nbsp;|&nbsp; <a href="README_zh.md">中文</a>
 </p>
 
-<p align="center"><strong>An Open, Modular Exploration Towards Systematic World–Action Model Pretraining</strong></p>
-
-<p align="center">
-  <a href="https://openwam-official.github.io/"><img src="https://img.shields.io/badge/Project%20Page-OPENWAM--OFFICIAL.GITHUB.IO-blue?style=flat&amp;logo=github" alt="Project Page"></a>
-  <a href="https://arxiv.org/abs/2609.07398"><img src="https://img.shields.io/badge/arXiv-2609.07398-red?style=flat&amp;logo=arxiv" alt="Paper on arXiv"></a>
-  <a href="https://huggingface.co/OpenWAM"><img src="https://img.shields.io/badge/HuggingFace-Model%20%26%20Data-orange?style=flat&amp;logo=huggingface" alt="Model &amp; Data on Hugging Face"></a>
+<p>
+  <a href="https://arxiv.org/abs/2612.46953"><img src="https://img.shields.io/badge/arXiv-2612.46953-b31b1b?style=flat&logo=arxiv" alt="arXiv"></a>
+  <a href="docs/METHOD.md"><img src="https://img.shields.io/badge/Docs-Method%20%26%20Recipe-2563eb?style=flat&logo=readthedocs&logoColor=white" alt="Method"></a>
+  <a href="docs/AGENT_ADAPTATION_GUIDE.md"><img src="https://img.shields.io/badge/Agents-Adaptation%20Guide-16a34a?style=flat&logo=probot&logoColor=white" alt="Agent Guide"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red?style=flat" alt="License"></a>
 </p>
 
-<p align="center">
-  <img src="assets/repo_images/teaser.jpg" alt="OpenWAM teaser">
+<p>
+  <a href="mailto:chenshb26@mail2.sysu.edu.cn">Shubin Chen</a><sup>1,*</sup>,
+  <a href="mailto:liuzhy273@mail2.sysu.edu.cn">Zhiyuan Liu</a><sup>1,*</sup>,
+  Zhihao Zhan<sup>1</sup>,
+  Jianhao Lai<sup>1</sup>,
+  <a href="mailto:wanggrun@gmail.com">Guangrun Wang</a><sup>1,2,†</sup>
 </p>
 
-## What is OpenWAM
-
-OpenWAM is an open research stack for systematically developing **World-Action Models (WAMs)**. It turns tightly coupled design choices into modular components and controlled experiments. It consists of:
-
-- **OpenWAM-Infra:** A modular infrastructure for composing and comparing model, representation, training, inference, deployment, and evaluation choices.
-- **OpenWAM-Study:** Controlled studies that derive practical principles for inheriting world knowledge, coupling world and action learning, and scaling across domains.
-- **OpenWAM-α:** An open pretrained WAM that applies these principles at scale, trained on 518.5M frames (about 6,400 hours) of egocentric human and robot data.
-
-<p align="center">
-  <img src="assets/repo_images/infra.jpg" alt="OpenWAM infrastructure overview">
+<p>
+  <sup>1</sup><strong>HCP Lab, Sun Yat-sen University</strong> &nbsp;&nbsp;
+  <sup>2</sup><strong>X-Era AI Lab</strong><br>
+  <sub><sup>*</sup>Equal contribution &nbsp;·&nbsp; <sup>†</sup>Corresponding author</sub>
 </p>
 
-<!--
-## Repository Layout
+<p>
+  <img src="assets/teaser.png" width="100%" alt="ReCAST-WAM: condition-only mixing, scene-shift robustness, real-world evaluation, and cross-backbone generalization">
+</p>
 
-```text
-OpenWAM/
-├── openwam/
-│   ├── dataloader/    # Dataset adapters (RoboTwin), transforms, processors, registry
-│   ├── model/
-│   │   ├── architectures/    # WAM families: dual_system, single_system, tri_system
-│   │   ├── action_backbone/  # ActionBackbone ABCs, separate ActionDiT, shared action backbone,
-│   │   │                     #   latent action encoder/decoder, scheduler
-│   │   ├── video_backbone/   # VideoBackbone ABC, Wan backbones, encoder/ (VAE / DINOv3 / V-JEPA 2.1)
-│   │   └── vlm_backbone/     # VlmBackbone ABC, Qwen3-VL backbone
-│   ├── train/         # OpenWAMTrainer, flow-match loss, checkpointing, optimizer utils
-│   └── deploy/        # Policy server, model loader, inference engine, executors, optimizations
-├── scripts/           # Entrypoints: train.sh, deploy.sh, inference tooling, SVAE / LAPA tooling
-├── configs/           # Hydra configs for model, dataloader, training, deploy
-├── benchmarks/
-│   ├── robotwin/      # RoboTwin eval client, single / multi eval scripts
-│   ├── libero/        # LIBERO WebSocket eval client
-│   ├── libero-plus/   # LIBERO-plus perturbation-suite eval client
-│   ├── robocasa365/   # RoboCasa365 native-action eval client
-│   ├── robocasa_gr1/  # RoboCasa GR1 tabletop eval client
-│   ├── vlabench/      # VLABench eval client, single / multi-GPU track sweeps
-│   ├── ebench/        # EBench (GenManip) eval bridge
-│   └── robodojo/      # RoboDojo: training in OpenWAM, evaluation via XPolicyLab
-├── assets/            # Base-model checkpoints (created by the download script; git-ignored)
-└── third_party/       # Vendored externals (Cosmos-Predict2.5 submodule)
-```
+</div>
 
-## Support Status
+> **TL;DR** — A **zero-parameter, zero-inference-cost** plug-and-play training recipe that makes World-Action Models (WAMs) resilient to severe visual clutter: **perturb only the current observation ($t=0$)** while keeping **future video and action targets strictly clean**.
 
-### Architectures
+On 50-task **RoboTwin 2.0** (`Clean→Random`, trained on Clean-50 only), ReCAST-WAM transfers out-of-the-box across three distinct WAM backbones:
+- **Fast-WAM** ([`FastWAM`](../../tree/FastWAM)): `4.20%` → **`55.28%`** (**`+51.08%`**)
+- **OpenWAM-$\alpha$** ([`main`](../../tree/main)): `48.78%` → **`71.90%`** (**`+23.12%`**)
+- **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)): `72.50%` → **`80.88%`** (**`+8.38%`**, reaching **`92.14%`** Clean / **`86.51%`** Avg)
 
-| Architecture | Variant | Description |
-|---|---|---|
-| `single_system` | `vanilla` | Single shared DiT carries video + action + state tokens in one sequence |
-| `single_system` | `moe` | Shared DiT with mixture-of-experts FFN layers (expert FFN on the bridge layers) |
-| `dual_system` | `joint_self_attn` | Separate ActionDiT + video DiT, fused per layer via one mixed self-attention (MoT driver). |
-| `dual_system` | `joint_cross_attn` | Video DiT runs to completion → bridge features → ActionDiT runs once with cross-attention to them. Sub-variants via `detach_bridge`: `false` lets action gradients flow back into the video DiT, `true` blocks them (ActionDiT trains on detached video features) |
-| `dual_system` | `idm` | Inverse-dynamics-style teacher-forcing training + two-stage inference; Wan, Cosmos-Predict2.5 and Cosmos3-Edge |
-| `tri_system` | `joint_self_attn` | Adds a frozen VLM understanding expert to the joint self-attention sequence (`[video + action + understanding]`) |
-
-All architectures are selected via `configs/model/<framework>.yaml` with `architecture.variant`. The video backbone is composed from the Hydra `video_backbone` group (default `wan22_ti2v_5b`).
-
-### Benchmarks and Evaluation
-
-| Benchmark | Status | Notes |
-|---|---|---|
-| RoboTwin eval | Supported | All 50 tasks; see `benchmarks/robotwin/` |
-| SimplerEnv eval | Planned | Requires external environment setup |
-| LIBERO eval | Supported | See `benchmarks/libero/` |
-| LIBERO-plus eval | Supported | Perturbation-robustness suite over LIBERO; see `benchmarks/libero-plus/` |
-| RoboCasa365 eval | Supported | Native state19/action15 contract; see `benchmarks/robocasa365/` |
-| RoboCasa GR1 eval | Supported | GR1 tabletop tasks; see `benchmarks/robocasa_gr1/` |
-| VLABench eval | Supported | 10 primitive tasks across 6 evaluation tracks; see `benchmarks/vlabench/` |
-| EBench eval | Supported | GenManip generalist tasks; see `benchmarks/ebench/` |
-| RoboDojo eval | External | Trains in OpenWAM (sim + real); evaluates via [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) |
-| Calvin eval | Planned | Requires external environment setup |
--->
+---
 
 ## News
 
-- **[2026/11/05]** 🚀 Thanks to [ResearchBoost-Agent (RBA)](https://github.com/DAGroup-PKU/ResearchBoost-Agent) for [accelerating OpenWAM-α training](https://github.com/OpenWAM-Official/OpenWAM/pull/58)! Validation on four H200 GPUs across seven SFT benchmarks shows **2.54–2.77× training speedups** over the original `main`. See [training acceleration](#training-acceleration) for the measurement conditions and current configuration.
-- **[2026/10/25]** 🤗 We release all cleaned robot datasets used for OpenWAM pretraining: [AgiBotWorld-Beta](https://huggingface.co/datasets/OpenWAM/AgiBotWorld-Beta), [RoboCOIN](https://huggingface.co/datasets/wayrise/RoboCOIN), [InternData-A1](https://huggingface.co/datasets/OpenWAM/InternData-A1), and [DROID](https://huggingface.co/datasets/OpenWAM/Droid).
-- **[2026/10/10]** 🌟 OpenWAM reaches **1K GitHub stars**! Thank you for your support!
-- **[2026/09/09]** 📄 OpenWAM [Paper](https://arxiv.org/pdf/2609.07398) is released on arXiv.
-- **[2026/09/06]** 🤖 OpenWAM is integrated into [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab).
-- **[2026/09/06]** 🤗 We release all pretrained and finetuned models on [huggingface](https://huggingface.co/OpenWAM).
-- **[2026/09/06]** 🔥 OpenWAM Codebase Release！
+- **[2026/12]** 🚀 Official clean codebase released for all three backbones ([`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)), plus an **[Agent Adaptation Guide](docs/AGENT_ADAPTATION_GUIDE.md)** for fast integration into any WAM/VLA backbone.
+- **[2026/12]** 📄 Paper released on arXiv: [arXiv:2612.46953](https://arxiv.org/abs/2612.46953).
 
-## Installation
+---
 
-Choose one installation route:
+## Why ReCAST-WAM?
 
-| Route | Use it when you want to… |
-|---|---|
-| [Docker](assets/openwam_usage_docs/docker.md) | run a CUDA policy server, train, develop in a container, or deploy to an offline GPU host |
-| [Native Python environment](#native-python-environment) | manage Python and CUDA dependencies directly on your machine |
+WAMs fine-tuned on clean demos often collapse when table clutter, backgrounds, or lighting change—yet naive online augmentation breaks under a **shared causal 3D video VAE**:
 
-Docker includes the project's Python environment. GPU hosts still need an
-NVIDIA driver and NVIDIA Container Toolkit; see the guide's host requirements.
+- ❌ **Mix the whole clip** → pollutes future video supervision targets with irrelevant donor clutter.
+- ❌ **Mix frame $t=0$ before full-clip encoding** → causal temporal convolutions leak donor features into future latents (up to **20.99%** latent shift).
+- ✅ **ReCAST-WAM** → replay clip-consistent appearance transforms across the anchor clip, encode it untouched for **donor-free future targets** (**0.00%** leakage), then mix *only* frame $t=0$ (`roll(1)`, $\alpha \sim \mathcal{U}(0, 0.4)$) and encode it separately through the **same frozen VAE**.
 
-### Native Python environment
+The entire mechanism fits in ~10 lines of training-loop code—with **zero extra parameters**, **+4.75 dB PSNR** sharper robot-arm forecasting, and **zero test-time overhead**:
 
-Create an environment with **conda**:
+```python
+# Dataset worker (train only): Color Jitter -> ClipAug -> RandAugment-Photo (shared across T)
 
-```bash
-# Requires Python >= 3.10
-conda create -n openwam python=3.10
-conda activate openwam
+# Training step (openwam/train/openwam_trainer.py):
+# 1. Encode the UNTOUCHED augmented clip first -> strictly donor-free future targets Z_i^+
+inputs = self.architecture.prepare_inputs(batch)
+
+# 2. Mix ONLY current frame (t=0) with cyclic donor roll(1), alpha ~ U(0.0, 0.4),
+#    and separately encode with the SAME frozen VAE -> replaces ONLY first_frame_latents
+weights = coefficient_batch(
+    batch, seed=self._run_seed, identity=(self._rank, epoch, batch_idx), alpha_min=0.0, alpha_max=0.4
+)
+inputs, recast_metrics = replace_rgb_condition(self.architecture, inputs, batch, weights)
 ```
 
-or with **venv**:
+---
+
+## Backbone Branches
+
+Each branch builds cleanly on top of its official upstream repo with only the main ReCAST-WAM recipe integrated:
+
+| Branch | Backbone | Upstream Base | Key ReCAST-WAM Modules |
+| --- | --- | --- | --- |
+| [**`main`**](../../tree/main) *(default)* | **OpenWAM-$\alpha$** | [OpenWAM-Official/OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) (`1dcaeea`) | `openwam/dataloader/transforms/{video,photo_aug}.py`, `openwam/train/recast_mixup.py`, `configs/recast_robotwin.yaml` |
+| [**`FastWAM`**](../../tree/FastWAM) | **Fast-WAM** | [yuantianyuan01/FastWAM](https://github.com/yuantianyuan01/FastWAM) (`7faa711`) | `src/fastwam/datasets/recast_augmentation.py`, `src/fastwam/recast_mixup.py`, `configs/task/robotwin_recast.yaml` |
+| [**`InternW0-Delta`**](../../tree/InternW0-Delta) | **InternW0-$\Delta$** | [InternRobotics/InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`) | `src/wam/datasets/lerobot/rgb_augmentation.py`, `src/wam/training/{rgb_mixup,gpu_rgb}.py`, `configs/task/robotwin.yaml` |
 
 ```bash
-# Requires Python >= 3.10 (check with `python3 --version`)
-python3 -m venv .venv
-source .venv/bin/activate
+# Switch between integrated WAM backbones:
+git checkout main             # OpenWAM-alpha (+ docs/)
+git checkout FastWAM          # Fast-WAM
+git checkout InternW0-Delta   # InternW0-Delta
 ```
 
-OpenWAM requires **PyTorch >= 2.7.1 and < 3**. We recommend PyTorch 2.7.1 with CUDA 12.8:
+---
+
+## Adapt to Any Backbone (Humans & AI Agents)
+
+We maintain two concise, standalone reference documents in [`docs/`](docs/):
+
+- **[`docs/METHOD.md`](docs/METHOD.md)** — Mathematical formulation, exact transform sequence, default hyperparameters, and benchmark tables.
+- **[`docs/AGENT_ADAPTATION_GUIDE.md`](docs/AGENT_ADAPTATION_GUIDE.md)** — Actionable SOP engineered for **AI coding agents** (Codex, Cursor, Antigravity, etc.) covering architecture discovery, tensor contracts, copy-ready pseudocode, **8 non-negotiable invariants**, cross-backbone file maps, and a CPU verification checklist.
+
+> **Tip for AI coding agents**: point your agent directly at `docs/AGENT_ADAPTATION_GUIDE.md`:
+> ```text
+> Read docs/METHOD.md and docs/AGENT_ADAPTATION_GUIDE.md, then integrate ReCAST-WAM cleanly into <your-backbone> while preserving all 8 invariants and verifying temporal consistency and future-target isolation on CPU tensors.
+> ```
+
+---
+
+## Quick Start (`main` Branch — OpenWAM)
+
+### 1. Installation
+
+Requires Python $\ge 3.10$ and PyTorch $\ge 2.7.1$ (`timm==1.0.29` is recommended for exact RandAugment-Photo parity):
 
 ```bash
+conda create -n recast-wam python=3.10 -y
+conda activate recast-wam
+
+# Install PyTorch matching your CUDA version (e.g., CUDA 12.8)
 pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128
+
+# Install OpenWAM + ReCAST-WAM in editable mode
+pip install -e .
+pip install timm==1.0.29
 ```
 
-Then install OpenWAM:
+### 2. Data & Environment Variables
+
+All paths default to relative directories and can be overridden via environment variables or Hydra CLI arguments:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `RECAST_ROBOTWIN_DATA_DIR` | `./data/robotwin` | RoboTwin 2.0 dataset root (`{embodiment}_clean_50`) |
+| `RECAST_OUTPUT_DIR` | `./outputs/recast_openwam_robotwin` | Output directory for checkpoints and logs |
+| `NUM_GPUS` | `8` | GPUs per node for `torchrun` |
+
+### 3. Training
+
+**Full ReCAST-WAM recipe** (`Color Jitter → ClipAug → RandAugment-Photo → Current-Frame RGB Mixup`):
 
 ```bash
-pip install -e .
+export RECAST_ROBOTWIN_DATA_DIR=/path/to/robotwin_dataset
+export RECAST_OUTPUT_DIR=./outputs/recast_openwam_robotwin
+export NUM_GPUS=8
+
+bash scripts/train_recast_robotwin.sh
 ```
 
-> `deepspeed` ships as a source distribution and is compiled during `pip install`, so a C compiler (`gcc`) must be on the PATH.
+Or run `scripts/train.py` directly with explicit Hydra toggles:
+
+```bash
+torchrun --standalone --nproc_per_node=8 scripts/train.py \
+  --config-name recast_robotwin \
+  dataloader.dataset_dir=/path/to/robotwin_dataset \
+  dataloader.color_jitter.enabled=true \
+  dataloader.augmentation.enabled=true \
+  dataloader.photo_augmentation.enabled=true \
+  training.recast_mixup.enabled=true \
+  training.recast_mixup.alpha_min=0.0 \
+  training.recast_mixup.alpha_max=0.4
+```
+
+**Matched baseline** (disable ReCAST-WAM switches):
+
+```bash
+torchrun --standalone --nproc_per_node=8 scripts/train.py \
+  --config-name recast_robotwin \
+  dataloader.augmentation.enabled=false \
+  dataloader.photo_augmentation.enabled=false \
+  training.recast_mixup.enabled=false
+```
+
+### 4. Evaluation & Deployment
+
+ReCAST-WAM is strictly **training-only** and introduces **zero inference changes**. Use OpenWAM's native evaluation and policy server (`benchmarks/robotwin/` and `scripts/deploy.sh`) directly on any trained checkpoint.
+
+---
+
+## Main Results
+
+### RoboTwin 2.0 (50 Tasks, Clean-50 Adaptation Only)
+
+| Backbone | Method | Clean→Clean (%) | Clean→Random (%) | Average (%) |
+| --- | --- | ---: | ---: | ---: |
+| **Fast-WAM** ([`FastWAM`](../../tree/FastWAM)) | Baseline (reproduced) | 71.84 | 4.20 | 38.02 |
+| **Fast-WAM** ([`FastWAM`](../../tree/FastWAM)) | **+ ReCAST-WAM (ours)** | 79.84 *(+8.00)* | **55.28** *(+51.08)* | 67.56 *(+29.54)* |
+| **OpenWAM-$\alpha$** ([`main`](../../tree/main)) | Baseline (reproduced) | 88.44 | 48.78 | 68.61 |
+| **OpenWAM-$\alpha$** ([`main`](../../tree/main)) | **+ ReCAST-WAM (ours)** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
+| **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | Baseline (official ckpt) | 90.18 | 72.50 | 81.34 |
+| **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | **+ ReCAST-WAM (ours)** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
 
 <details>
-<summary><b>Cosmos-Predict2.5 Extras (Optional)</b> — needed only for experiments with the <code>cosmos_predict25_2b</code> video backbone</summary>
+<summary><b>Real-World Results (Dual-Piper & Franka, Easy / Hard Visual Clutter)</b></summary>
 
-With your environment activated:
+Each policy is evaluated over 10 rollouts per task and setting. Dual-Piper reports `stage progress / task completion (%)`; Franka reports `task completion (%)`.
 
-```bash
-git submodule update --init third_party/cosmos-predict2.5
-bash scripts/install_cosmos_predict25.sh
-```
-
-The script installs the upstream cosmos packages into the active environment and compiles `transformer-engine` (CUDA toolkit with `nvcc` required), then automatically restores the package versions OpenWAM pins.
+| Platform | Method | Task 1 Easy | Task 1 Hard | Task 2 Easy | Task 2 Hard |
+| --- | --- | :---: | :---: | :---: | :---: |
+| **Dual-Piper** *(Mouse placement / Trash disposal)* | OpenWAM | **100/100** | 50/50 | 92/**80** | 64/20 |
+| | $\pi_{0.5}$ | 80/80 | 70/70 | 84/50 | 88/**60** |
+| | **ReCAST-WAM (ours)** | **100/100** | **90/90** | **96/80** | **90/60** |
+| **Franka** *(Pick daikon / Stack cube)* | OpenWAM | 80 | 60 | 20 | 0 |
+| | $\pi_{0.5}$ | 80 | **80** | 40 | 50 |
+| | **ReCAST-WAM (ours)** | **90** | **80** | **60** | **70** |
 
 </details>
 
-## Assets Preparation
-
-The downloaders are interactive by default; every menu step also has a flag (`--name`, `--source`, `--root`, `--yes`, see `--help`) so they can run unattended, and the default storage location is resolved relative to the repository regardless of the working directory. Component downloaders store assets under
-`assets/` and update the matching YAML path; the released-checkpoint downloader
-keeps each checkpoint's self-contained config unchanged.
-
-### 1. Video Backbone
-
-~~~bash
-python scripts/download_assets/download_video_backbone.py
-~~~
-
-**Supported video backbones**
-
-<table>
-<tr>
-<td>Wan2.2-TI2V-5B ✅</td>
-<td>Wan2.1-VACE-1.3B ✅</td>
-<td>Wan2.1-I2V-14B-480P ✅</td>
-</tr>
-<tr>
-<td>Cosmos-Predict2.5-2B ✅</td>
-<td>Cosmos3-Edge ✅</td>
-<td></td>
-</tr>
-</table>
-
-Weights are saved under `assets/video_backbone_ckpt/` and the selected
-`configs/model/video_backbone/` file is updated with the downloaded path.
-
-### 2. Benchmark Data
-
-~~~bash
-python scripts/download_assets/download_benchmark_data.py
-~~~
-
-**Supported benchmarks**
-
-<table>
-<tr>
-<td>RoboTwin2.0 ✅</td>
-<td>RoboDojo ✅</td>
-<td>RoboDojo-Real ✅</td>
-</tr>
-<tr>
-<td>LIBERO ✅</td>
-<td>VLABench ✅</td>
-<td>EBench ✅</td>
-</tr>
-<tr>
-<td>RoboCasa365 ✅</td>
-<td>RoboCasa_GR1 ✅</td>
-<td></td>
-</tr>
-</table>
-
-Data is saved under `assets/benchmark_data/<benchmark>/`. Normalization
-statistics are prepared when needed, and the selected dataloader configuration
-is updated.
-
-### 3. VLM Backbone (Optional)
-
-Required only by tri_system:
-
-~~~bash
-python scripts/download_assets/download_vlm_backbone.py
-~~~
-
-**Supported VLM backbones**
-
-<table>
-<tr>
-<td>Qwen3-VL-2B-Instruct ✅</td>
-</tr>
-</table>
-
-Weights are saved under `assets/vlm_backbone_ckpt/`, and the selected configuration is updated.
-
-### 4. Visual Encoders (Optional)
-
-Required only for video backbones that use an external encoder:
-
-~~~bash
-python scripts/download_assets/download_visual_encoder.py
-~~~
-
-**Supported visual encoders**
-
-<table>
-<tr>
-<td>DINOv3 ViT-B/16 ✅</td>
-<td>V-JEPA 2.1 ViT-G/16 ✅</td>
-</tr>
-<tr>
-<td>Wan2.2 VAE ✅</td>
-<td>FLUX.2 VAE ✅</td>
-</tr>
-</table>
-
-Weights are saved under `assets/visual_encoder_ckpt/`, and the selected encoder configuration is
-updated.
-
-### 5. Released OpenWAM Checkpoints
-
-Use this downloader to obtain OpenWAM-Alpha releases or OpenWAM-Study
-checkpoints from the OpenWAM collection:
-
-~~~bash
-python scripts/download_assets/download_openwam_checkpoints.py
-~~~
-
-Checkpoints are saved under `assets/openwam_ckpt/openwam_alpha/` or
-`assets/openwam_ckpt/openwam_study/<type>/`. Each checkpoint directory contains
-its own config and can be deployed directly with:
-
-~~~bash
-bash scripts/deploy.sh <ckpt_dir_path>
-~~~
-
-For fine-tuning, set training.finetune_ckpt_path in `configs/train.yaml` to the
-downloaded checkpoint directory. Benchmark data is still required.
-
-
-## Quick Start
-
-Quick Start provides a minimal end-to-end example: prepare the assets, train
-or fine-tune a policy, deploy its checkpoint, and run a first inference check.
-
-The example uses the DualSystem JointSelfAttention architecture, the
-Wan2.2-TI2V-5B video backbone, and the Mutual attention mask.
-
-| Component | Selection | Configuration |
-|---|---|---|
-| Architecture | dual_system / joint_self_attn | [`configs/model/dual_system.yaml`](configs/model/dual_system.yaml) |
-| Video backbone | wan22_ti2v_5b | [`configs/model/video_backbone/wan22_ti2v_5b.yaml`](configs/model/video_backbone/wan22_ti2v_5b.yaml) |
-| Attention mask | mutual | model.architecture.attention_mask_mode |
-| Dataset | libero | [`configs/dataloader/libero.yaml`](configs/dataloader/libero.yaml) |
-
-> **Resource recommendation:** We recommend 8 GPUs with 80 GB VRAM each for
-> training. This configuration supports normal training for all architectures
-> using Wan2.2-5B or smaller video backbones. More GPUs are better when
-> available and can further improve training throughput.
-
-### From Scratch Training
-
-1. Download LIBERO and let the downloader update its dataloader configuration:
-
-   ~~~bash
-   python scripts/download_assets/download_benchmark_data.py
-   ~~~
-
-   Select LIBERO in the interactive menu.
-
-2. Download Wan2.2-TI2V-5B:
-
-   ~~~bash
-   python scripts/download_assets/download_video_backbone.py
-   ~~~
-
-   Select Wan2.2-TI2V-5B and the desired model source.
-
-3. Start a debug run with the complete model selection:
-
-   ~~~bash
-   bash scripts/train.sh \
-     dataloader=libero \
-     model=dual_system \
-     model/video_backbone=wan22_ti2v_5b \
-     model.architecture.variant=joint_self_attn \
-     model.architecture.attention_mask_mode=mutual \
-     training.debug=true
-   ~~~
-
-   training.debug=true runs 20 steps, saves at steps 10 and 20, and uses a
-   constant learning rate. Check the run output, then set
-   training.debug=false for normal training. Training defaults and CLI
-   overrides are defined in [`configs/train.yaml`](configs/train.yaml).
-   Debug outputs use training.output_path, whose default is
-   `outputs/openwam_checkpoints`.
-
-4. Deploy the debug checkpoint and inspect one input-output cycle:
-
-   ~~~bash
-   bash scripts/deploy.sh <debug_ckpt_dir_path>
-   ~~~
-
-   Keep the server running, then open another terminal and run the two
-   inference helpers. Deployment enables compile by default, so the first
-   inference may take longer while compilation warms up; later requests are
-   typically faster:
-
-   ~~~bash
-   python scripts/inference_test/inference_single_test.py \
-     --server ws://127.0.0.1:8848 --test --state-dim 10
-
-   python scripts/inference_test/inference_continuous_test.py \
-     --server ws://127.0.0.1:8848 --test --state-dim 10
-   ~~~
-
-   The single-request helper checks ping, one prediction, and reset. The
-   continuous helper sends repeated predictions over one connection and
-   reports the returned action dimension and latency. Stop the deployment
-   process after the checks.
-
-### Four-Source Pretraining
-
-Use the four cleaned LeRobot v3 datasets with the shared mixture configuration:
-
-~~~bash
-bash scripts/train.sh dataloader=mixture
-~~~
-
-[`configs/dataloader/mixture.yaml`](configs/dataloader/mixture.yaml) enables
-AgiBotWorld-Beta, RoboCOIN, DROID, and InternData-A1 with proportional sampling
-by default. Their standalone configurations are in `configs/dataloader/` and
-point to `/mnt/data/wangyuran/pretrain_data_final`. Override each source's
-`dataset_dir` when moving the datasets, keeping the supplied `meta` statistics
-with them. Readers use the existing statistics directly and require no trim
-CSV, exclusion list, or statistics generation step.
-
-### OpenWAM-α Fine-Tuning
-
-1. Download LIBERO as shown above.
-
-2. Download the OpenWAM-Alpha foundation checkpoint:
-
-   ~~~bash
-   python scripts/download_assets/download_openwam_checkpoints.py
-   ~~~
-
-   Select OpenWAM_Alpha and OpenWAM-Alpha-Pretrain-Foundation-Model.
-   Keep the resulting directory as <foundation_ckpt_dir_path>.
-
-3. Start fine-tuning from that directory:
-
-   ~~~bash
-   bash scripts/train.sh \
-     dataloader=libero \
-     training.finetune_ckpt_path=<foundation_ckpt_dir_path>
-   ~~~
-
-   The default model configuration already matches the required setup above.
-   You can set the same field in [`configs/train.yaml`](configs/train.yaml)
-   instead of passing it on the command line. num_frames=33 and
-   video_stride=4 in [`configs/dataloader/libero.yaml`](configs/dataloader/libero.yaml)
-   produce the 32-step action horizon expected by the sampler; no separate
-   action_chunk override is needed.
-
-4. Deploy the resulting checkpoint directory:
-
-   ~~~bash
-   bash scripts/deploy.sh <ckpt_dir_path>
-   ~~~
-
-   Install and run the LIBERO client according to the
-   [LIBERO evaluation guide](benchmarks/libero/README.md).
-
-## OpenWAM Usage Guidance
-
-OpenWAM is configured through composable Hydra YAML files. Select an architecture,
-backbone, dataloader, and runtime behavior by changing configuration values or
-overriding them on the command line. The task guides below are the maintained
-entry points for using and extending the repository:
-
-| Guide | Use it when you want to… |
-|---|---|
-| [Training acceleration](#training-acceleration) | use the default RBA speed preset and configure gradient checkpointing or text-encoder offload |
-| [Docker and offline deployment](assets/openwam_usage_docs/docker.md) | build an image, run a first policy, train, develop with Compose, or deploy to an offline GPU host |
-| [Training and deployment](assets/openwam_usage_docs/train-and-deploy.md) | choose a model/dataloader, prepare assets, train, fine-tune, resume, or deploy a policy |
-| [Architecture extension](assets/openwam_usage_docs/architecture-extension.md) | extend a video, visual, VLM, action backbone, or WAM architecture |
-| [Benchmark integration](assets/openwam_usage_docs/benchmark-integration.md) | extend a dataloader and connect a benchmark client to the WebSocket protocol |
-| [OpenWAM-α fine-tuning](assets/openwam_usage_docs/openwam-alpha-finetuning.md) | fine-tune the released foundation checkpoint to execute downstream task |
-
-> 💡 **Agent tip:** Pick the guide that matches your task and feed it directly
-> to your agent — less explaining, more building.
-
-Installation and Assets Preparation above cover environment setup and model or
-dataset downloads. Benchmark-specific environment and evaluation details remain
-in the benchmarks directory.
-
-### Training acceleration
-
-Existing `bash scripts/train.sh ...` commands, including the OpenWAM-α fine-tuning
-example above, load [`presets/fast.env`](presets/fast.env) by default through
-`training.speed_preset`. The optimizations are included in OpenWAM; no separate
-RBA package or environment-variable prefix is needed.
-
-Configure the preset and memory options in [`configs/train.yaml`](configs/train.yaml)
-or override them on the command line:
-
-```yaml
-training:
-  speed_preset: presets/fast.env
-  use_gradient_checkpointing: true
-  gradient_checkpointing_layers: null
-  text_encoder_offload: false
-```
-
-- `gradient_checkpointing_layers`: `null` recomputes all layers; a non-negative
-  integer recomputes the first N layers, capped at the model depth (`0`: none).
-  This layer limit applies when `use_gradient_checkpointing=true` to dual-system
-  `joint_self_attn` and IDM's standard joint-loop fallback. IDM teacher-forcing,
-  single-system, and tri-system paths retain their existing checkpointing policies.
-- `text_encoder_offload`: defaults to `false`. Set it to `true` to keep frozen,
-  eval-mode Wan text-encoder weights on the CPU between text-cache misses.
-  This requires the text cache enabled by `fast.env` and is independent of gradient
-  checkpointing. Cache misses add CPU-to-GPU weight transfers. The separate
-  `use_gradient_checkpointing_offload` option controls activation offload.
-- `OPENWAM_VIDEO_DECODE_THREADS` (environment variable): libdav1d threads per AV1
-  clip opened by the shared PyAV reader (`openwam/dataloader/utils/video_io.py`).
-  The default is `2`; `0` keeps FFmpeg's automatic per-core thread pool, which
-  oversubscribes the host when many DataLoader workers decode AV1 clips at once.
-  Decoded frames are identical for every setting; other codecs keep PyAV's defaults.
-
-To skip preset loading, add `training.speed_preset=null` to your training command;
-manually exported optimization switches remain in effect. Explicit YAML/CLI preset
-selection takes precedence over the legacy `OPENWAM_PRESET` selector, and loaded
-preset values override matching environment variables.
-
-Choose batch size and memory options for your hardware. Initial iterations include
-compilation warmup. The speedups in News come from warmed-up training-throughput
-measurements on four H200 GPUs across seven SFT benchmarks, without an 80 GiB
-memory cap. The original `main` used all-layer checkpointing, while the tested
-optimized configuration used no checkpointing. These speedups include the benefit
-of avoiding recomputation and do not represent measurements of the current
-all-layer-checkpointing defaults above.
-
-## Projects Based on OpenWAM
-
-Community projects and integrations that extend, deploy, or help optimize OpenWAM:
-
-- **[LD4WAM](https://github.com/stubborn111/LD4WAM)** — *LD4WAM: Learning Latent Dynamics from Human Videos for World Action Models* ([arXiv:2608.22403](https://arxiv.org/abs/2608.22403)). Learns a Latent Dynamics Model (LDM) from human videos and uses it to build a World Dynamics Action Model (WDAM) — a Wan2.2 video DiT coupled with a latent-dynamics expert and an action expert — on top of the OpenWAM framework, evaluated on RoboTwin 2.0.
-- **[ResearchBoost-Agent (RBA)](https://github.com/DAGroup-PKU/ResearchBoost-Agent)** — An autonomous agent that profiles, optimizes, and validates AI training code. RBA supported the development of [OpenWAM-α training acceleration](https://github.com/OpenWAM-Official/OpenWAM/pull/58).
-- **[ManiMux](https://github.com/SII-LiuLab/manimux)** — A real-robot inference, deployment, and experiment-management framework that integrates OpenWAM through XPolicyLab, connecting policy servers to robot hardware with a shared configuration workflow and the RoboGUI operator interface.
-
-If you build on OpenWAM, feel free to open a PR to add your project here.
-
-## Star History
-
-<p align="center">
-  <a href="https://star-history.com/#OpenWAM-Official/OpenWAM&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=OpenWAM-Official/OpenWAM&amp;type=Date&amp;theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=OpenWAM-Official/OpenWAM&amp;type=Date">
-      <img src="https://api.star-history.com/svg?repos=OpenWAM-Official/OpenWAM&amp;type=Date" alt="Star history of OpenWAM-Official/OpenWAM" width="70%">
-    </picture>
-  </a>
-</p>
-
-## License
-
-OpenWAM is released under the [Apache License 2.0](LICENSE).
+<details>
+<summary><b>Default ReCAST-WAM Hyperparameters</b></summary>
+
+| Stage | Key Settings |
+| --- | --- |
+| **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0` (shared across $T$) |
+| **ClipAug** | `p=0.8`, groups `("corrupt_only", "color_only", "both")`, `brightness/contrast/saturation=0.1`, `hue=0.02`, `gamma=[0.9, 1.1]`, `exposure=[-0.1, 0.1]` EV, `noise_std=0.01`, `crop_scale=[0.95, 1.0]`, `rotation=±3.0°` |
+| **RandAugment-Photo** | `p=1.0`, `timm==1.0.29`, `rand-m5-n2-p0.5` (`AutoContrast`, `Equalize`, `SharpnessIncreasing`, `PosterizeIncreasing`, `SolarizeIncreasing`) |
+| **Current-Frame RGB Mixup** | Cyclic donor `roll(1)`, `alpha ~ Uniform(0.0, 0.4)`, FP32 interpolation + `uint8` rounding, separate frozen VAE encode (`B=1` / invalid mask → `alpha=0`) |
+
+</details>
+
+---
 
 ## Citation
 
-If you use OpenWAM, please cite:
+If you find ReCAST-WAM useful in your research, please consider citing our paper:
 
 ```bibtex
-@article{wang2026openwam,
-  title   = {OpenWAM: An Open, Modular Exploration Towards Systematic World-Action Model Pretraining},
-  author  = {Yuran Wang and Siqiao Huang and Mingleyang Li and Chenhao Zhang and Jiaqi Liang and Weiyang Jin and Yue Chen and Xuemin Chi and Donghao Zhou and Qize Yu and Yu-Kai Wang and Yuhan Rui and Shenzhe Yao and Zhen Yuan and Zhenhao Shen and Kefei Zhu and Zijie Zhu and Ning Gao and Xiaowei Chi and Guanqi He and Shanghang Zhang and Hao Dong and Lin Shao and Hang Zhao},
-  year    = {2026},
-  journal = {arXiv preprint arXiv: 2609.07398}
+@article{chen2026recastwam,
+  title={ReCAST-WAM: Rethinking Conditioning and Supervision Targets for Robust World-Action Modeling},
+  author={Chen, Shubin and Liu, Zhiyuan and Zhan, Zhihao and Lai, Jianhao and Wang, Guangrun},
+  journal={arXiv preprint arXiv:2612.46953},
+  year={2026},
+  url={https://arxiv.org/abs/2612.46953}
 }
 ```
 
-## Contact
+## Acknowledgements & License
 
-Have a question, want to share results, or just follow development? Join us:
+This codebase builds upon three open-source World-Action Model repositories:
+- [OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) ([`main`](../../tree/main) branch)
+- [FastWAM](https://github.com/yuantianyuan01/FastWAM) ([`FastWAM`](../../tree/FastWAM) branch)
+- [InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) ([`InternW0-Delta`](../../tree/InternW0-Delta) branch)
 
-<table align="center">
-  <tr>
-    <td align="center" width="360">
-      <img src="assets/repo_images/WeChat_Group.png" alt="OpenWAM WeChat group QR code" height="300">
-      <br><br>
-      <b>WeChat Group</b>
-      <br>
-      Scan to join
-    </td>
-    <td align="center" width="360">
-      <a href="https://discord.gg/yRSqhpNXu"><img src="assets/repo_images/Discord_QRCode.png" alt="OpenWAM Discord QR code" height="300"></a>
-      <br><br>
-      <b>Discord</b>
-      <br>
-      <a href="https://discord.gg/yRSqhpNXu">discord.gg/yRSqhpNXu</a>
-    </td>
-  </tr>
-</table>
+All ReCAST-WAM code, modifications, documentation, and assets are owned by the ReCAST-WAM Authors (HCP Lab, Sun Yat-sen University) and released under the **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)** (`LicenseRef-MITNC-1.0`)—100% free for both **academic and commercial use** by all non-excluded parties (see [`LICENSE`](LICENSE) for the full terms and Section 2 exclusion). Unmodified upstream backbone code retains its original license under `LICENSES/`.

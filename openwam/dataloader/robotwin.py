@@ -35,7 +35,13 @@ from openwam.dataloader.transforms.normalize import (
     load_mode_stats,
 )
 from openwam.dataloader.transforms.rotation import quat_xyzw_to_rotation_6d
-from openwam.dataloader.transforms.video import VideoColorJitter, color_jitter_enabled
+from openwam.dataloader.transforms.photo_aug import RandAugmentPhoto, photo_augmentation_enabled
+from openwam.dataloader.transforms.video import (
+    VideoClipAugmentation,
+    VideoColorJitter,
+    clip_augmentation_enabled,
+    color_jitter_enabled,
+)
 from openwam.dataloader.utils.unify_action import (
     UNIFY_DIM,
     map_to_unify,
@@ -300,6 +306,8 @@ class RoboTwinDataset(BaseDataset):
         # (default). Truthy → enabled; a dict overrides
         # the per-channel strengths {brightness, contrast, saturation, hue}.
         color_jitter: Optional[Any] = None,
+        augmentation: Optional[Any] = None,
+        photo_augmentation: Optional[Any] = None,
     ):
         super().__init__()
         self.embodiment = embodiment
@@ -330,6 +338,14 @@ class RoboTwinDataset(BaseDataset):
                 saturation=float(cj_get("saturation", 0.2)),
                 hue=float(cj_get("hue", 0.0)),
             )
+
+        self._clip_augmentation = None
+        if clip_augmentation_enabled(augmentation) and split == "train":
+            self._clip_augmentation = VideoClipAugmentation.from_config(augmentation)
+
+        self._photo_augmentation = None
+        if photo_augmentation_enabled(photo_augmentation) and split == "train":
+            self._photo_augmentation = RandAugmentPhoto.from_config(photo_augmentation)
 
         if action_mode not in ("joint", "eef"):
             raise ValueError(f"action_mode must be 'joint' or 'eef', got '{action_mode}'")
@@ -896,10 +912,19 @@ class RoboTwinDataset(BaseDataset):
                     break
 
         sample.pop("_is_static", None)
-        if self._color_jitter is not None:
-            # Same jitter factors across the whole clip (temporal consistency).
-            sample["video"] = self._color_jitter.apply({"video": sample["video"]})["video"]
-            # Keep the first-frame conditioning image in sync with the jittered clip.
+        if (
+            self._color_jitter is not None
+            or self._clip_augmentation is not None
+            or self._photo_augmentation is not None
+        ):
+            # ReCAST-WAM clip-consistent chain: Color Jitter -> ClipAug -> RandAugment-Photo.
+            if self._color_jitter is not None:
+                sample["video"] = self._color_jitter.apply({"video": sample["video"]})["video"]
+            if self._clip_augmentation is not None:
+                sample["video"] = self._clip_augmentation.apply({"video": sample["video"]})["video"]
+            if self._photo_augmentation is not None:
+                sample["video"] = self._photo_augmentation.apply({"video": sample["video"]})["video"]
+            # Keep the first-frame conditioning image in sync with the augmented clip.
             sample["first_frame_image"] = [sample["video"][0]]
         return sample
 
@@ -975,6 +1000,8 @@ class MultiTaskRoboTwinDataset(BaseDataset):
             unify_action_map=_get("unify_action_map", None),
             unify_state_map=_get("unify_state_map", None),
             color_jitter=_get("color_jitter", None),
+            augmentation=_get("augmentation", None),
+            photo_augmentation=_get("photo_augmentation", None),
         )
 
     def __init__(

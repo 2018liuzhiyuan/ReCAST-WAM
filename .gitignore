@@ -219,3 +219,9 @@ assets/*
 
 # Local Labtasker state and attempt journals
 .labtasker/
+
+# Ignore all test suites in the public release
+tests/
+
+# ReCAST-WAM README teaser figure
+!assets/teaser.png

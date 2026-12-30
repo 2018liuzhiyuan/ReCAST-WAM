@@ -1,5 +1,5 @@
 type: robotwin
-dataset_dir: /path/to/robotwin_data
+dataset_dir: ${oc.env:RECAST_ROBOTWIN_DATA_DIR,./data/robotwin}
 embodiment: aloha-agilex          # robot embodiment name, maps to directory {embodiment}_{variant}
 variant: both                     # "clean_50", "randomized_500", or "both"
 
@@ -68,3 +68,26 @@ color_jitter:
   contrast: 0.2
   saturation: 0.2
   hue: 0.0
+
+# ── Clip-consistent augmentation (ReCAST-WAM) ────────────────────────────────
+# Applied on the TRAIN split after color_jitter, sharing random parameters
+# across all frames of each clip.
+augmentation:
+  enabled: false
+  p: 0.8
+  brightness: 0.1
+  contrast: 0.1
+  saturation: 0.1
+  hue: 0.02
+  gamma_range: [0.9, 1.1]
+  exposure_ev_range: [-0.1, 0.1]
+  gaussian_noise_std: 0.01
+  crop_scale: [0.95, 1.0]
+  rotation_degrees: 3.0
+  rotation_fill: 0.5
+
+# ── Photometric RandAugment (ReCAST-WAM) ─────────────────────────────────────
+# Applied on the TRAIN split after ClipAug with identical RNG replay across T.
+photo_augmentation:
+  enabled: false
+  p: 1.0

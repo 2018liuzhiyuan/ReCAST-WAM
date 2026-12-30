@@ -179,6 +179,27 @@ class OpenWAMTrainer:
             min_timestep_boundary=float(t.min_timestep_boundary),
         )
 
+        # --- ReCAST-WAM current-observation RGB mixing ---
+        recast_cfg = getattr(t, "recast_mixup", None)
+        self.recast_mixup_enabled = bool(cfg_get(recast_cfg, "enabled", False)) if recast_cfg is not None else False
+        self.recast_alpha_min = float(cfg_get(recast_cfg, "alpha_min", 0.0)) if recast_cfg is not None else 0.0
+        self.recast_alpha_max = float(cfg_get(recast_cfg, "alpha_max", 0.4)) if recast_cfg is not None else 0.4
+        if self.recast_mixup_enabled:
+            from openwam.train.recast_mixup import validate_recast_mixup_config
+
+            self.recast_alpha_min, self.recast_alpha_max = validate_recast_mixup_config(
+                self.recast_alpha_min, self.recast_alpha_max
+            )
+            if self._run_seed is None:
+                raise ValueError("training.recast_mixup.enabled=true requires project.seed to be set.")
+            logger.info(
+                "ReCAST-WAM current-frame RGB mixup enabled: alpha in [%.3f, %.3f]",
+                self.recast_alpha_min,
+                self.recast_alpha_max,
+            )
+        self._recast_epoch = 0
+        self._recast_batch_index = 0
+
         self.model = self  # self-reference some external callers expect
 
         is_main = self.accelerator is None or self.accelerator.is_main_process
@@ -325,7 +346,10 @@ class OpenWAMTrainer:
                 epoch_iter = skip_first_batches(dataloader, skip_first)
             else:
                 epoch_iter = dataloader
-            for batch in epoch_iter:
+            batch_index_start = skip_first if epoch == start_epoch else 0
+            for batch_index, batch in enumerate(epoch_iter, start=batch_index_start):
+                self._recast_epoch = epoch
+                self._recast_batch_index = batch_index
                 if self._run_seed is not None:
                     step_seed = per_step_seed(self._run_seed, rank=self._rank, step=global_step)
                     torch.manual_seed(step_seed)
@@ -582,7 +606,21 @@ class OpenWAMTrainer:
         if not isinstance(batch, list):
             batch = [batch]
 
+        # Encode the untouched augmented anchor clip first so future targets stay unmixed.
         inputs = self.architecture.prepare_inputs(batch)
+        recast_metrics = {}
+        if self.recast_mixup_enabled:
+            from openwam.train.recast_mixup import coefficient_batch, replace_rgb_condition
+
+            weights = coefficient_batch(
+                batch,
+                seed=self._run_seed,
+                identity=(self._rank, self._recast_epoch, self._recast_batch_index),
+                alpha_min=self.recast_alpha_min,
+                alpha_max=self.recast_alpha_max,
+            )
+            inputs, recast_metrics = replace_rgb_condition(self.architecture, inputs, batch, weights)
+
         if self.lambda_action > 0 and inputs.get("actions") is None:
             raise ValueError("lambda_action > 0 but no action in data.")
 
@@ -592,11 +630,14 @@ class OpenWAMTrainer:
             lambda_action=self.lambda_action,
         )
 
-        return {
+        out = {
             "total": result["loss"],
             "video": result.get("loss_video", torch.tensor(0.0)),
             "action": result.get("loss_action", torch.tensor(0.0)),
         }
+        for key, value in recast_metrics.items():
+            out[key] = value.to(device=result["loss"].device)
+        return out
 
     # (10) Called each step in train()'s loop — progress bar, wandb log, debug loss-history CSV.
     def log_step(

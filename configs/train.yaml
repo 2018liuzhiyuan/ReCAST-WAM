@@ -70,6 +70,13 @@ training:
   # --- Data loading ---
   dataset_num_workers: 8          # DataLoader num_workers (0 = main process)
 
+  # --- ReCAST-WAM current-observation RGB mixup ---
+  # Separately encodes mixed current RGB (t=0) and replaces ONLY first_frame_latents.
+  recast_mixup:
+    enabled: false
+    alpha_min: 0.0
+    alpha_max: 0.4
+
 project:
   name: openwam
   output_dir: outputs/${now:%Y-%m-%d_%H-%M-%S}
