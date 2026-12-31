@@ -11,7 +11,7 @@
 <p>
   <a href="https://arxiv.org/abs/2612.46953"><img src="https://img.shields.io/badge/arXiv-2612.46953-b31b1b?style=flat&logo=arxiv" alt="arXiv"></a>
   <a href="docs/METHOD.md"><img src="https://img.shields.io/badge/Docs-Method%20%26%20Recipe-2563eb?style=flat&logo=readthedocs&logoColor=white" alt="Method"></a>
-  <a href="docs/AGENT_ADAPTATION_GUIDE.md"><img src="https://img.shields.io/badge/Agents-Adaptation%20Guide-16a34a?style=flat&logo=probot&logoColor=white" alt="Agent Guide"></a>
+  <a href="docs/AGENT_ADAPTATION_GUIDE.md"><img src="https://img.shields.io/badge/Agents-Integration%20Guide-16a34a?style=flat&logo=probot&logoColor=white" alt="Agent Guide"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red?style=flat" alt="License"></a>
 </p>
 
@@ -30,14 +30,21 @@
 </p>
 
 <p>
+  <strong>随机场景最高 +51.08%</strong> &nbsp;·&nbsp;
+  <strong>3 套 WAM 底座</strong> &nbsp;·&nbsp;
+  <strong>0 额外参数</strong> &nbsp;·&nbsp;
+  <strong>0 推理开销</strong>
+</p>
+
+<p>
   <img src="assets/teaser.png" width="100%" alt="ReCAST-WAM：仅扰动当前条件的混合策略、场景偏移鲁棒性、真机评测与跨底座泛化">
 </p>
 
 </div>
 
-> **一句话总结（TL;DR）** — 一个**零额外参数、零推理开销**的即插即用训练配方，让世界-动作模型（WAM）在强视觉杂物与场景偏移下依然稳健：**仅扰动当前观测（t=0）**，同时保持**未来视频与动作监督目标严格干净**。
+**ReCAST-WAM** 是一种面向世界-动作模型（WAM）的即插即用数据增强方法：仅在当前时刻（`t = 0`）引入跨场景观测混合，同时保持未来视频监督目标**无供体污染（donor-free）**且动作标签不变——**无需改动网络结构、无额外损失函数、零推理开销**。
 
-在 50 任务 **RoboTwin 2.0**（仅用 Clean-50 微调，评测 `Clean→Random`）上，ReCAST-WAM 无需改结构即可跨三套 WAM 底座直接迁移：
+仅使用干净演示微调（RoboTwin 2.0 全部 50 任务 Clean-50），ReCAST-WAM 即可在三套 WAM 底座上大幅提升随机场景成功率：
 
 | 底座模型 | Clean→Random（基线 → ReCAST） | 提升 | 亮点 |
 | :--- | :---: | :---: | :--- |
@@ -49,22 +56,22 @@
 
 ## 🔥 最新动态
 
-- **[2026/12]** 🚀 正式开源三套 WAM 底座的干净实现（[`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)），并附带面向 AI Coding Agents 的 **[通用底座快速适配指南](docs/AGENT_ADAPTATION_GUIDE.md)**。
+- **[2026/12]** 🚀 正式开源三套 WAM 底座官方实现（[`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)），并附带 [底座集成指南](docs/AGENT_ADAPTATION_GUIDE.md)。
 - **[2026/12]** 📄 论文发布于 arXiv：[arXiv:2612.46953](https://arxiv.org/abs/2612.46953)。
 
 ---
 
-## 💡 为什么需要 ReCAST-WAM？
+## 💡 核心原理
 
-在干净演示上微调的 WAM 策略遇到桌面杂物、背景或光照变化时往往断崖式掉点；但在**共享因果 3D 视频 VAE** 下，朴素的在线数据增强会直接失效：
+在干净演示上微调的 WAM 策略遇到桌面杂物、背景或光照变化时往往大幅掉点；但在**共享因果 3D 视频 VAE** 下，朴素的在线增强会直接失效：
 
-- ❌ **整段视频混合（Full-clip mixing）** → 把无关杂物直接注入未来视频监督目标，污染世界预测。
+- ❌ **整段视频混合（Full-clip mixing）** → 把无关供体杂物直接注入未来视频监督目标。
 - ❌ **全段编码前修改首帧（Single-pass edit）** → 因果时间卷积会将供体特征泄露到未来隐变量中（最高可达 **20.99%** 隐变量偏移）。
-- ✅ **ReCAST-WAM** → 先对锚点片段施加时序一致的外观增强并完整编码，得到**严格无供体污染的未来目标**（**0.00%** 泄露）；再**仅对当前帧 t=0** 与当前 micro-batch 内的前一个样本（α ~ U(0, 0.4)）做像素混合，并通过**同一个冻结 VAE 独立编码**，只替换当前条件隐变量。
+- ✅ **ReCAST-WAM** → 先对锚点片段施加时序一致的外观增强并完整编码，得到**无供体污染的未来监督目标**（**0.00%** 泄露）；再**仅将当前帧 `t = 0`** 与当前 micro-batch 内的前一个样本（`α ~ U(0, 0.4)`）混合，并通过**同一个冻结 VAE 独立编码**，只替换当前条件隐变量。
 
 ### 核心公式
 
-给定经过时序一致外观增强的 `T` 帧锚点视频片段，ReCAST-WAM **仅对当前帧**（`t = 0`）与**当前 micro-batch 内的前一个样本**做像素混合，并通过同一个冻结视频 VAE **独立编码**当前条件与未来监督目标：
+给定经过时序一致外观增强的 `T` 帧锚点视频片段，ReCAST-WAM **仅对当前帧**（`t = 0`）与**当前 micro-batch 内的前一个样本**做像素混合，并通过同一个冻结视频 VAE **独立编码**当前条件与无供体污染的未来监督目标：
 
 $$
 \tilde{x}_{i,0} = (1 - \alpha_i)\,x_{i,0} + \alpha_i\,x_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
@@ -74,28 +81,33 @@ $$
 Z_i = E_{\mathrm{VAE}}(x_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
 $$
 
-整个机制仅需 ~10 行训练循环代码，带来 **+4.75 dB PSNR** 更锐利的机械臂动态预测，且**测试期零开销**：
+### 与底座无关的最小集成伪代码
 
 ```python
-# DataLoader Worker（仅训练阶段）：Color Jitter -> ClipAug -> RandAugment-Photo（全片段 T 帧共享随机参数）
+# video: [B, 3, T, H, W] 经过时序一致外观增强（ColorJitter -> ClipAug -> Photo）的浮点 RGB
+with torch.no_grad():
+    # 1. 先完整编码未混合的锚点片段 -> 无供体污染的未来视频目标 Z_i^+
+    full_latents = vae.encode(video)           # [B, C_z, T_z, H_z, W_z]
+    future_targets = full_latents[:, :, 1:]    # 严格无供体污染
 
-# 训练步（openwam/train/openwam_trainer.py）：
-# 1. 先编码未混合的增强锚点整段视频 -> 严格干净的未来监督目标 Z_i^+
-inputs = self.architecture.prepare_inputs(batch)
+    # 2. 仅将当前帧 (t=0) 与当前 micro-batch 内的前一个样本混合
+    obs = video[:, :, 0]                       # [B, 3, H, W]
+    donor = obs.roll(1, dims=0)
+    alpha = torch.rand(len(obs), 1, 1, 1, device=obs.device) * 0.4  # B==1 或无效帧时置 0
+    mixed_obs = (1.0 - alpha) * obs + alpha * donor
 
-# 2. 仅将当前帧 (t=0) 与当前 micro-batch 内的前一个样本混合（alpha ~ U(0.0, 0.4)），
-#    用同一个冻结 VAE 单独编码 -> 仅替换 first_frame_latents
-weights = coefficient_batch(
-    batch, seed=self._run_seed, identity=(self._rank, epoch, batch_idx), alpha_min=0.0, alpha_max=0.4
-)
-inputs, recast_metrics = replace_rgb_condition(self.architecture, inputs, batch, weights)
+    # 3. 用同一个冻结 VAE 单独编码混合后的当前观测
+    condition = vae.encode(mixed_obs.unsqueeze(2))  # 仅替换 latents[:, :, 0:1]
+
+# 原有 WAM 损失函数、动作标签、本体状态、语言指令与所有 mask 均保持不变
+loss = model.compute_loss(condition=condition, future_targets=future_targets, actions=actions)
 ```
 
 ---
 
-## 🌿 三套集成底座分支
+## 🌿 支持的底座分支
 
-每个分支均基于各自官方上游仓库干净构建，仅集成 ReCAST-WAM 主实验配方：
+每个分支均基于各自官方上游仓库干净构建，仅集成 ReCAST-WAM 配方：
 
 | 分支 | 底座模型 | 官方上游基线 | 核心 ReCAST-WAM 模块 |
 | --- | --- | --- | --- |
@@ -104,57 +116,55 @@ inputs, recast_metrics = replace_rgb_condition(self.architecture, inputs, batch,
 | [**`InternW0-Delta`**](../../tree/InternW0-Delta) | **InternW0-Δ** | [InternRobotics/InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`) | `src/wam/datasets/lerobot/rgb_augmentation.py`、`src/wam/training/{rgb_mixup,gpu_rgb}.py`、`configs/task/robotwin.yaml` |
 
 ```bash
-# 切换不同底座分支：
-git checkout main             # OpenWAM-alpha（含 docs/）
+git checkout main             # OpenWAM-α（含 docs/）
 git checkout FastWAM          # Fast-WAM
-git checkout InternW0-Delta   # InternW0-Delta
+git checkout InternW0-Delta   # InternW0-Δ
 ```
-
----
-
-## 🤖 快速适配到任意底座（人类 & AI Agents）
-
-我们在 [`docs/`](docs/) 中提供了两份精炼、独立的参考文档：
-
-- **[`docs/METHOD.md`](docs/METHOD.md)** — 完整数学公式、增强顺序、默认超参表与主实验结果汇总。
-- **[`docs/AGENT_ADAPTATION_GUIDE.md`](docs/AGENT_ADAPTATION_GUIDE.md)** — 专为 **AI Coding Agents**（Codex、Cursor、Antigravity 等）编写的端到端接入 SOP：包含 5 步架构探查清单、标准 Tensor 契约、伪代码、**8 条不可违背的不变量**、三套底座最小改动对照表与 CPU 验收清单。
-
-> **给 AI Coding Agent 的一键提示词**：
-> ```text
-> Read docs/METHOD.md and docs/AGENT_ADAPTATION_GUIDE.md, then integrate ReCAST-WAM cleanly into <your-backbone> while preserving all 8 invariants and verifying temporal consistency and future-target isolation on CPU tensors.
-> ```
 
 ---
 
 ## 🚀 快速开始（`main` 分支 — OpenWAM）
 
-### 1. 环境安装
+### 1. 克隆与安装
 
 需要 Python ≥ 3.10、PyTorch ≥ 2.7.1（推荐 `timm==1.0.29` 以严格复现 RandAugment-Photo）：
 
 ```bash
+git clone https://github.com/2018liuzhiyuan/ReCAST-WAM.git
+cd ReCAST-WAM
+
 conda create -n recast-wam python=3.10 -y
 conda activate recast-wam
 
 # 按你的 CUDA 版本安装 PyTorch（例如 CUDA 12.8）
 pip install torch==2.7.1 torchvision==0.22.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128
 
-# 以可编辑模式安装 OpenWAM + ReCAST-WAM
 pip install -e .
 pip install timm==1.0.29
 ```
 
-### 2. 数据与环境变量
+### 2. 下载预训练基础权重与准备数据
 
-所有路径默认使用相对目录，可通过环境变量或 Hydra 命令行参数覆盖：
+下载论文微调所使用的 OpenWAM-α 预训练基础权重：
+
+```bash
+python scripts/download_assets/download_openwam_checkpoints.py \
+  --family alpha \
+  --name OpenWAM-Alpha-Pretrain-Foundation-Model \
+  --yes
+```
+
+将 RoboTwin 2.0 Clean-50 数据放置于 `./data/robotwin`（目录示例：`<RECAST_ROBOTWIN_DATA_DIR>/<task>/aloha-agilex_clean_50/data/episode*.hdf5`），或通过环境变量指定：
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `RECAST_ROBOTWIN_DATA_DIR` | `./data/robotwin` | RoboTwin 2.0 数据集根目录（`{embodiment}_clean_50`） |
+| `RECAST_ROBOTWIN_DATA_DIR` | `./data/robotwin` | RoboTwin 2.0 数据集根目录（`aloha-agilex_clean_50`） |
 | `RECAST_OUTPUT_DIR` | `./outputs/recast_openwam_robotwin` | Checkpoint 与日志输出目录 |
 | `NUM_GPUS` | `8` | 单机 `torchrun` GPU 数 |
 
 ### 3. 启动训练
+
+> **关于 Batch Size**：当前帧 RGB Mixup 在**单卡本地 micro-batch 内**将样本与前一个样本配对，因此需保持 `training.batch_size >= 2`（默认单卡 `4` × 8 卡 × 梯度累积 `8` = 全局 batch 256）；当 `batch_size=1` 时自动安全退化为恒等映射（`α = 0`）。
 
 **完整 ReCAST-WAM 配方**（`Color Jitter → ClipAug → RandAugment-Photo → Current-Frame RGB Mixup`）：
 
@@ -163,28 +173,24 @@ export RECAST_ROBOTWIN_DATA_DIR=/path/to/robotwin_dataset
 export RECAST_OUTPUT_DIR=./outputs/recast_openwam_robotwin
 export NUM_GPUS=8
 
-bash scripts/train_recast_robotwin.sh
+bash scripts/train_recast_robotwin.sh \
+  training.finetune_ckpt_path=/path/to/OpenWAM-Alpha-Pretrain-Foundation-Model
 ```
 
-也可以直接运行 `scripts/train.py` 并通过 Hydra 独立开关各个模块：
+**极简配方**（仅开启 Condition-only RGB Mixup —— 改动最小，即可获得完整方法 **80.8%** 的随机场景增益）：
 
 ```bash
-torchrun --standalone --nproc_per_node=8 scripts/train.py \
-  --config-name recast_robotwin \
-  dataloader.dataset_dir=/path/to/robotwin_dataset \
-  dataloader.color_jitter.enabled=true \
-  dataloader.augmentation.enabled=true \
-  dataloader.photo_augmentation.enabled=true \
-  training.recast_mixup.enabled=true \
-  training.recast_mixup.alpha_min=0.0 \
-  training.recast_mixup.alpha_max=0.4
+bash scripts/train_recast_robotwin.sh \
+  training.finetune_ckpt_path=/path/to/OpenWAM-Alpha-Pretrain-Foundation-Model \
+  dataloader.augmentation.enabled=false \
+  dataloader.photo_augmentation.enabled=false
 ```
 
-**对照基线**（关闭 ReCAST-WAM 开关）：
+**对照基线**（保留 OpenWAM 原生 Color Jitter，关闭 ClipAug、Photo 与 RGB Mixup）：
 
 ```bash
-torchrun --standalone --nproc_per_node=8 scripts/train.py \
-  --config-name recast_robotwin \
+bash scripts/train_recast_robotwin.sh \
+  training.finetune_ckpt_path=/path/to/OpenWAM-Alpha-Pretrain-Foundation-Model \
   dataloader.augmentation.enabled=false \
   dataloader.photo_augmentation.enabled=false \
   training.recast_mixup.enabled=false
@@ -192,13 +198,43 @@ torchrun --standalone --nproc_per_node=8 scripts/train.py \
 
 ### 4. 评测与部署
 
-ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**。直接使用 OpenWAM 原生评测与部署入口（`benchmarks/robotwin/` 和 `scripts/deploy.sh`）加载任意训练好的权重即可。
+ReCAST-WAM 严格只在**训练阶段**生效，**零推理开销**。按论文评测协议（10 步去噪、预测 32 步动作、执行前 24 步）启动服务：
+
+```bash
+NUM_GPUS=1 bash scripts/deploy.sh /path/to/checkpoint_dir \
+  --denoise-steps 10 \
+  --inference-horizon 24
+```
+
+随后直接使用 OpenWAM 原生 `benchmarks/robotwin/` 评测客户端运行 Clean 与 Randomized 场景评测即可。
 
 ---
 
-## 📊 主要实验结果
+## 🤖 集成到你自己的 WAM 底座
 
-### RoboTwin 2.0（50 任务，仅 Clean-50 微调）
+ReCAST-WAM 可直接接入现有 WAM 训练管线，无需修改模型结构或推理代码：
+
+- **极简配方（Minimal recipe）** — 仅接入当前帧 RGB Mixup（冻结 VAE 独立编码），~15 行代码即可获得约 **81%** 的完整随机场景提升。
+- **完整配方（Full recipe）** — `Color Jitter → ClipAug → RandAugment-Photo → 当前帧 RGB Mixup`，达到最高的随机场景成功率。
+
+参考文档位于 [`docs/`](docs/)：
+- **[`docs/METHOD.md`](docs/METHOD.md)** — 算法公式、默认超参表与实验细节。
+- **[`docs/AGENT_ADAPTATION_GUIDE.md`](docs/AGENT_ADAPTATION_GUIDE.md)** — 面向工程师或 Coding Agent 的端到端适配步骤与 CPU 验证清单。
+
+<details>
+<summary><b>Coding Agent 一键集成提示词（Codex / Cursor / Antigravity 等）</b></summary>
+
+```text
+Read docs/METHOD.md and docs/AGENT_ADAPTATION_GUIDE.md, then integrate ReCAST-WAM cleanly into <your-backbone> while preserving donor-free future targets, eval-mode invariance, and edge-case handling (B=1 / invalid masks), and verify on CPU tensors.
+```
+
+</details>
+
+---
+
+## 📊 实验结果
+
+### 1. 跨底座主实验（RoboTwin 2.0，50 任务，仅 Clean-50 微调）
 
 | 底座 | 方法 | Clean→Clean (%) | Clean→Random (%) | Average (%) |
 | --- | --- | ---: | ---: | ---: |
@@ -210,6 +246,24 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 | **InternW0-Δ**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | **+ ReCAST-WAM（ours）** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
 
 > **评测环境说明**：本文所有 RoboTwin 2.0 仿真结果均基于官方 [RoboTwin 2.0 稳定发布版（`release`）](https://github.com/RoboTwin-Platform/RoboTwin/releases/tag/release) 评测，而非最新的 XPolicyLab 评测版本。
+
+### 2. 需要加多少增强？（OpenWAM-α，50 任务消融）
+
+| 变体 | Clean (%) | Random (%) | Random 提升 |
+| --- | ---: | ---: | ---: |
+| Baseline *（OpenWAM 原生 Color Jitter）* | 88.44 | 48.78 | — |
+| **+ 当前帧 RGB Mixup** *（极简配方）* | 87.64 | 67.46 | **+18.68%** *（占总增益 80.8%）* |
+| **+ ClipAug** | 87.62 | 68.74 | +19.96% |
+| **+ RandAugment-Photo** *（完整配方）* | 86.08 | **71.90** | **+23.12%** |
+
+### 3. 训练与推理开销（OpenWAM-α，8 卡对照实测）
+
+| 指标 | 单次全段编码 | ReCAST 独立编码 | 额外开销 |
+| --- | ---: | ---: | ---: |
+| **5 Epoch 训练耗时** | 18.82 h | 19.53–19.61 h | **+3.8%–4.2%** |
+| **峰值显存（Peak VRAM）** | 41.36 GiB | 41.36 GiB | **0 GiB** |
+| **额外参数量** | 0 | 0 | **0** |
+| **推理延迟** | 原生不变 | 原生不变 | **0** |
 
 <details>
 <summary><b>真机实验结果（Dual-Piper 双臂 & Franka 单臂，Easy / Hard 强杂物场景）</b></summary>
@@ -257,7 +311,7 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 
 ## 🙏 致谢与许可证
 
-本仓库基于以下三套优秀开源世界-动作模型代码库构建：
+本仓库基于以下三套开源世界-动作模型代码库构建：
 - [OpenWAM](https://github.com/OpenWAM-Official/OpenWAM)（[`main`](../../tree/main) 分支）
 - [FastWAM](https://github.com/yuantianyuan01/FastWAM)（[`FastWAM`](../../tree/FastWAM) 分支）
 - [InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta)（[`InternW0-Delta`](../../tree/InternW0-Delta) 分支）
