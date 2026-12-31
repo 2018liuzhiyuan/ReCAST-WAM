@@ -38,9 +38,12 @@
 > **TL;DR** — A **zero-parameter, zero-inference-cost** plug-and-play training recipe that makes World-Action Models (WAMs) resilient to severe visual clutter: **perturb only the current observation ($t=0$)** while keeping **future video and action targets strictly clean**.
 
 On 50-task **RoboTwin 2.0** (`Clean→Random`, trained on Clean-50 only), ReCAST-WAM transfers out-of-the-box across three distinct WAM backbones:
-- **Fast-WAM** ([`FastWAM`](../../tree/FastWAM)): `4.20%` → **`55.28%`** (**`+51.08%`**)
-- **OpenWAM-$\alpha$** ([`main`](../../tree/main)): `48.78%` → **`71.90%`** (**`+23.12%`**)
-- **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)): `72.50%` → **`80.88%`** (**`+8.38%`**, reaching **`92.14%`** Clean / **`86.51%`** Avg)
+
+| Backbone | Clean→Random (Base → ReCAST) | Gain | Highlights |
+| :--- | :---: | :---: | :--- |
+| **Fast-WAM** | `4.20%` → **`55.28%`** | **`+51.08%`** | Clean `79.84%` (+8.00%) |
+| **OpenWAM-$\alpha$** | `48.78%` → **`71.90%`** | **`+23.12%`** | Average `78.99%` (+10.38%) |
+| **InternW0-$\Delta$** | `72.50%` → **`80.88%`** | **`+8.38%`** | Clean `92.14%` · Avg `86.51%` |
 
 ---
 
@@ -193,6 +196,8 @@ ReCAST-WAM is strictly **training-only** and introduces **zero inference changes
 | **OpenWAM-$\alpha$** ([`main`](../../tree/main)) | **+ ReCAST-WAM (ours)** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
 | **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | Baseline (official ckpt) | 90.18 | 72.50 | 81.34 |
 | **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | **+ ReCAST-WAM (ours)** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
+
+> **Evaluation Environment Note**: All RoboTwin 2.0 simulation results reported in this paper are evaluated on the official [RoboTwin 2.0 Stable Release (`release`)](https://github.com/RoboTwin-Platform/RoboTwin/releases/tag/release), rather than the newer XPolicyLab evaluation version.
 
 <details>
 <summary><b>Real-World Results (Dual-Piper & Franka, Easy / Hard Visual Clutter)</b></summary>

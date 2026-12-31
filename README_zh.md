@@ -38,9 +38,12 @@
 > **一句话总结（TL;DR）** — 一个**零额外参数、零推理开销**的即插即用训练配方，让世界-动作模型（WAM）在强视觉杂物与场景偏移下依然稳健：**仅扰动当前观测（$t=0$）**，同时保持**未来视频与动作监督目标严格干净**。
 
 在 50 任务 **RoboTwin 2.0**（仅用 Clean-50 微调，评测 `Clean→Random`）上，ReCAST-WAM 无需改结构即可跨三套 WAM 底座直接迁移：
-- **Fast-WAM**（[`FastWAM`](../../tree/FastWAM)）：`4.20%` → **`55.28%`**（**`+51.08%`**）
-- **OpenWAM-$\alpha$**（[`main`](../../tree/main)）：`48.78%` → **`71.90%`**（**`+23.12%`**）
-- **InternW0-$\Delta$**（[`InternW0-Delta`](../../tree/InternW0-Delta)）：`72.50%` → **`80.88%`**（**`+8.38%`**，Clean 达 **`92.14%`**，平均达 **`86.51%`**）
+
+| 底座模型 | Clean→Random（基线 → ReCAST） | 提升 | 亮点 |
+| :--- | :---: | :---: | :--- |
+| **Fast-WAM** | `4.20%` → **`55.28%`** | **`+51.08%`** | Clean `79.84%` (+8.00%) |
+| **OpenWAM-$\alpha$** | `48.78%` → **`71.90%`** | **`+23.12%`** | Average `78.99%` (+10.38%) |
+| **InternW0-$\Delta$** | `72.50%` → **`80.88%`** | **`+8.38%`** | Clean `92.14%` · Avg `86.51%` |
 
 ---
 
@@ -193,6 +196,8 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 | **OpenWAM-$\alpha$**（[`main`](../../tree/main)） | **+ ReCAST-WAM（ours）** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
 | **InternW0-$\Delta$**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | Baseline（官方权重） | 90.18 | 72.50 | 81.34 |
 | **InternW0-$\Delta$**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | **+ ReCAST-WAM（ours）** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
+
+> **评测环境说明**：本文所有 RoboTwin 2.0 仿真结果均基于官方 [RoboTwin 2.0 稳定发布版（`release`）](https://github.com/RoboTwin-Platform/RoboTwin/releases/tag/release) 评测，而非最新的 XPolicyLab 评测版本。
 
 <details>
 <summary><b>真机实验结果（Dual-Piper 双臂 & Franka 单臂，Easy / Hard 强杂物场景）</b></summary>
