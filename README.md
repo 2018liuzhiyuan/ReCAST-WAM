@@ -35,32 +35,44 @@
 
 </div>
 
-> **TL;DR** — A **zero-parameter, zero-inference-cost** plug-and-play training recipe that makes World-Action Models (WAMs) resilient to severe visual clutter: **perturb only the current observation ($t=0$)** while keeping **future video and action targets strictly clean**.
+> **TL;DR** — A **zero-parameter, zero-inference-cost** plug-and-play training recipe that makes World-Action Models (WAMs) resilient to severe visual clutter: **perturb only the current observation (t=0)** while keeping **future video and action targets strictly clean**.
 
 On 50-task **RoboTwin 2.0** (`Clean→Random`, trained on Clean-50 only), ReCAST-WAM transfers out-of-the-box across three distinct WAM backbones:
 
 | Backbone | Clean→Random (Base → ReCAST) | Gain | Highlights |
 | :--- | :---: | :---: | :--- |
 | **Fast-WAM** | `4.20%` → **`55.28%`** | **`+51.08%`** | Clean `79.84%` (+8.00%) |
-| **OpenWAM-$\alpha$** | `48.78%` → **`71.90%`** | **`+23.12%`** | Average `78.99%` (+10.38%) |
-| **InternW0-$\Delta$** | `72.50%` → **`80.88%`** | **`+8.38%`** | Clean `92.14%` · Avg `86.51%` |
+| **OpenWAM-α** | `48.78%` → **`71.90%`** | **`+23.12%`** | Average `78.99%` (+10.38%) |
+| **InternW0-Δ** | `72.50%` → **`80.88%`** | **`+8.38%`** | Clean `92.14%` · Avg `86.51%` |
 
 ---
 
-## News
+## 🔥 News
 
 - **[2026/12]** 🚀 Official clean codebase released for all three backbones ([`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)), plus an **[Agent Adaptation Guide](docs/AGENT_ADAPTATION_GUIDE.md)** for fast integration into any WAM/VLA backbone.
 - **[2026/12]** 📄 Paper released on arXiv: [arXiv:2612.46953](https://arxiv.org/abs/2612.46953).
 
 ---
 
-## Why ReCAST-WAM?
+## 💡 Why ReCAST-WAM?
 
 WAMs fine-tuned on clean demos often collapse when table clutter, backgrounds, or lighting change—yet naive online augmentation breaks under a **shared causal 3D video VAE**:
 
 - ❌ **Mix the whole clip** → pollutes future video supervision targets with irrelevant donor clutter.
-- ❌ **Mix frame $t=0$ before full-clip encoding** → causal temporal convolutions leak donor features into future latents (up to **20.99%** latent shift).
-- ✅ **ReCAST-WAM** → replay clip-consistent appearance transforms across the anchor clip, encode it untouched for **donor-free future targets** (**0.00%** leakage), then mix *only* frame $t=0$ (`roll(1)`, $\alpha \sim \mathcal{U}(0, 0.4)$) and encode it separately through the **same frozen VAE**.
+- ❌ **Mix frame t=0 before full-clip encoding** → causal temporal convolutions leak donor features into future latents (up to **20.99%** latent shift).
+- ✅ **ReCAST-WAM** → replay clip-consistent appearance transforms across the anchor clip, encode it untouched for **donor-free future targets** (**0.00%** leakage), then mix *only* frame t=0 (`roll(1)`, α ~ U(0, 0.4)) and encode it separately through the **same frozen VAE**.
+
+### Core Formulation
+
+Given a clip-consistent augmented anchor clip $\bar{X}_i = (\bar{x}_{i,0}, \dots, \bar{x}_{i,T-1})$, ReCAST-WAM mixes **only the current frame** ($t=0$) with a cyclic in-batch donor and encodes condition and future targets **separately** through the same frozen video VAE:
+
+$$
+\tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
+$$
+
+$$
+Z_i^+ = \mathcal{S}_+\!\left(E_{\mathrm{video}}(\bar{X}_i)\right), \qquad \tilde{c}_i = E_{\mathrm{current}}(\tilde{x}_{i,0})
+$$
 
 The entire mechanism fits in ~10 lines of training-loop code—with **zero extra parameters**, **+4.75 dB PSNR** sharper robot-arm forecasting, and **zero test-time overhead**:
 
@@ -81,15 +93,15 @@ inputs, recast_metrics = replace_rgb_condition(self.architecture, inputs, batch,
 
 ---
 
-## Backbone Branches
+## 🌿 Backbone Branches
 
 Each branch builds cleanly on top of its official upstream repo with only the main ReCAST-WAM recipe integrated:
 
 | Branch | Backbone | Upstream Base | Key ReCAST-WAM Modules |
 | --- | --- | --- | --- |
-| [**`main`**](../../tree/main) *(default)* | **OpenWAM-$\alpha$** | [OpenWAM-Official/OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) (`1dcaeea`) | `openwam/dataloader/transforms/{video,photo_aug}.py`, `openwam/train/recast_mixup.py`, `configs/recast_robotwin.yaml` |
+| [**`main`**](../../tree/main) *(default)* | **OpenWAM-α** | [OpenWAM-Official/OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) (`1dcaeea`) | `openwam/dataloader/transforms/{video,photo_aug}.py`, `openwam/train/recast_mixup.py`, `configs/recast_robotwin.yaml` |
 | [**`FastWAM`**](../../tree/FastWAM) | **Fast-WAM** | [yuantianyuan01/FastWAM](https://github.com/yuantianyuan01/FastWAM) (`7faa711`) | `src/fastwam/datasets/recast_augmentation.py`, `src/fastwam/recast_mixup.py`, `configs/task/robotwin_recast.yaml` |
-| [**`InternW0-Delta`**](../../tree/InternW0-Delta) | **InternW0-$\Delta$** | [InternRobotics/InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`) | `src/wam/datasets/lerobot/rgb_augmentation.py`, `src/wam/training/{rgb_mixup,gpu_rgb}.py`, `configs/task/robotwin.yaml` |
+| [**`InternW0-Delta`**](../../tree/InternW0-Delta) | **InternW0-Δ** | [InternRobotics/InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`) | `src/wam/datasets/lerobot/rgb_augmentation.py`, `src/wam/training/{rgb_mixup,gpu_rgb}.py`, `configs/task/robotwin.yaml` |
 
 ```bash
 # Switch between integrated WAM backbones:
@@ -100,7 +112,7 @@ git checkout InternW0-Delta   # InternW0-Delta
 
 ---
 
-## Adapt to Any Backbone (Humans & AI Agents)
+## 🤖 Adapt to Any Backbone (Humans & AI Agents)
 
 We maintain two concise, standalone reference documents in [`docs/`](docs/):
 
@@ -114,11 +126,11 @@ We maintain two concise, standalone reference documents in [`docs/`](docs/):
 
 ---
 
-## Quick Start (`main` Branch — OpenWAM)
+## 🚀 Quick Start (`main` Branch — OpenWAM)
 
 ### 1. Installation
 
-Requires Python $\ge 3.10$ and PyTorch $\ge 2.7.1$ (`timm==1.0.29` is recommended for exact RandAugment-Photo parity):
+Requires Python ≥ 3.10 and PyTorch ≥ 2.7.1 (`timm==1.0.29` is recommended for exact RandAugment-Photo parity):
 
 ```bash
 conda create -n recast-wam python=3.10 -y
@@ -184,7 +196,7 @@ ReCAST-WAM is strictly **training-only** and introduces **zero inference changes
 
 ---
 
-## Main Results
+## 📊 Main Results
 
 ### RoboTwin 2.0 (50 Tasks, Clean-50 Adaptation Only)
 
@@ -192,10 +204,10 @@ ReCAST-WAM is strictly **training-only** and introduces **zero inference changes
 | --- | --- | ---: | ---: | ---: |
 | **Fast-WAM** ([`FastWAM`](../../tree/FastWAM)) | Baseline (reproduced) | 71.84 | 4.20 | 38.02 |
 | **Fast-WAM** ([`FastWAM`](../../tree/FastWAM)) | **+ ReCAST-WAM (ours)** | 79.84 *(+8.00)* | **55.28** *(+51.08)* | 67.56 *(+29.54)* |
-| **OpenWAM-$\alpha$** ([`main`](../../tree/main)) | Baseline (reproduced) | 88.44 | 48.78 | 68.61 |
-| **OpenWAM-$\alpha$** ([`main`](../../tree/main)) | **+ ReCAST-WAM (ours)** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
-| **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | Baseline (official ckpt) | 90.18 | 72.50 | 81.34 |
-| **InternW0-$\Delta$** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | **+ ReCAST-WAM (ours)** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
+| **OpenWAM-α** ([`main`](../../tree/main)) | Baseline (reproduced) | 88.44 | 48.78 | 68.61 |
+| **OpenWAM-α** ([`main`](../../tree/main)) | **+ ReCAST-WAM (ours)** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
+| **InternW0-Δ** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | Baseline (official ckpt) | 90.18 | 72.50 | 81.34 |
+| **InternW0-Δ** ([`InternW0-Delta`](../../tree/InternW0-Delta)) | **+ ReCAST-WAM (ours)** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
 
 > **Evaluation Environment Note**: All RoboTwin 2.0 simulation results reported in this paper are evaluated on the official [RoboTwin 2.0 Stable Release (`release`)](https://github.com/RoboTwin-Platform/RoboTwin/releases/tag/release), rather than the newer XPolicyLab evaluation version.
 
@@ -207,10 +219,10 @@ Each policy is evaluated over 10 rollouts per task and setting. Dual-Piper repor
 | Platform | Method | Task 1 Easy | Task 1 Hard | Task 2 Easy | Task 2 Hard |
 | --- | --- | :---: | :---: | :---: | :---: |
 | **Dual-Piper** *(Mouse placement / Trash disposal)* | OpenWAM | **100/100** | 50/50 | 92/**80** | 64/20 |
-| | $\pi_{0.5}$ | 80/80 | 70/70 | 84/50 | 88/**60** |
+| | π₀.₅ | 80/80 | 70/70 | 84/50 | 88/**60** |
 | | **ReCAST-WAM (ours)** | **100/100** | **90/90** | **96/80** | **90/60** |
 | **Franka** *(Pick daikon / Stack cube)* | OpenWAM | 80 | 60 | 20 | 0 |
-| | $\pi_{0.5}$ | 80 | **80** | 40 | 50 |
+| | π₀.₅ | 80 | **80** | 40 | 50 |
 | | **ReCAST-WAM (ours)** | **90** | **80** | **60** | **70** |
 
 </details>
@@ -220,7 +232,7 @@ Each policy is evaluated over 10 rollouts per task and setting. Dual-Piper repor
 
 | Stage | Key Settings |
 | --- | --- |
-| **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0` (shared across $T$) |
+| **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0` (shared across T) |
 | **ClipAug** | `p=0.8`, groups `("corrupt_only", "color_only", "both")`, `brightness/contrast/saturation=0.1`, `hue=0.02`, `gamma=[0.9, 1.1]`, `exposure=[-0.1, 0.1]` EV, `noise_std=0.01`, `crop_scale=[0.95, 1.0]`, `rotation=±3.0°` |
 | **RandAugment-Photo** | `p=1.0`, `timm==1.0.29`, `rand-m5-n2-p0.5` (`AutoContrast`, `Equalize`, `SharpnessIncreasing`, `PosterizeIncreasing`, `SolarizeIncreasing`) |
 | **Current-Frame RGB Mixup** | Cyclic donor `roll(1)`, `alpha ~ Uniform(0.0, 0.4)`, FP32 interpolation + `uint8` rounding, separate frozen VAE encode (`B=1` / invalid mask → `alpha=0`) |
@@ -229,7 +241,7 @@ Each policy is evaluated over 10 rollouts per task and setting. Dual-Piper repor
 
 ---
 
-## Citation
+## 📝 Citation
 
 If you find ReCAST-WAM useful in your research, please consider citing our paper:
 
@@ -243,7 +255,7 @@ If you find ReCAST-WAM useful in your research, please consider citing our paper
 }
 ```
 
-## Acknowledgements & License
+## 🙏 Acknowledgements & License
 
 This codebase builds upon three open-source World-Action Model repositories:
 - [OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) ([`main`](../../tree/main) branch)

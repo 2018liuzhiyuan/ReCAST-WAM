@@ -74,18 +74,18 @@ Raw RGB clip X_i
 | --- | --- | ---: | ---: | ---: |
 | **Fast-WAM** (`FastWAM`) | Baseline (reproduced) | 71.84 | 4.20 | 38.02 |
 | **Fast-WAM** (`FastWAM`) | **+ ReCAST-WAM (ours)** | 79.84 (+8.00) | **55.28** (+51.08) | 67.56 (+29.54) |
-| **OpenWAM-$\alpha$** (`main`) | Baseline (reproduced) | 88.44 | 48.78 | 68.61 |
-| **OpenWAM-$\alpha$** (`main`) | **+ ReCAST-WAM (ours)** | 86.08 (-2.36) | **71.90** (+23.12) | 78.99 (+10.38) |
-| **InternW0-$\Delta$** (`InternW0-Delta`) | Baseline (official ckpt) | 90.18 | 72.50 | 81.34 |
-| **InternW0-$\Delta$** (`InternW0-Delta`) | **+ ReCAST-WAM (ours)** | **92.14** (+1.96) | **80.88** (+8.38) | **86.51** (+5.17) |
+| **OpenWAM-α** (`main`) | Baseline (reproduced) | 88.44 | 48.78 | 68.61 |
+| **OpenWAM-α** (`main`) | **+ ReCAST-WAM (ours)** | 86.08 (-2.36) | **71.90** (+23.12) | 78.99 (+10.38) |
+| **InternW0-Δ** (`InternW0-Delta`) | Baseline (official ckpt) | 90.18 | 72.50 | 81.34 |
+| **InternW0-Δ** (`InternW0-Delta`) | **+ ReCAST-WAM (ours)** | **92.14** (+1.96) | **80.88** (+8.38) | **86.51** (+5.17) |
 
 ### Real-World Evaluation (Dual-Piper & Franka, 10 Rollouts / Setting)
 
 | Platform & Metric | Method | Task 1 (Easy / Hard) | Task 2 (Easy / Hard) |
 | --- | --- | :---: | :---: |
 | **Dual-Piper** (Mouse / Trash; Process / Accuracy %) | OpenWAM | 100/100 · 50/50 | 92/80 · 64/20 |
-| | $\pi_{0.5}$ | 80/80 · 70/70 | 84/50 · 88/60 |
+| | π₀.₅ | 80/80 · 70/70 | 84/50 · 88/60 |
 | | **ReCAST-WAM (ours)** | **100/100 · 90/90** | **96/80 · 90/60** |
 | **Franka** (Pick daikon / Stack cube; Accuracy %) | OpenWAM | 80 · 60 | 20 · 0 |
-| | $\pi_{0.5}$ | 80 · **80** | 40 · 50 |
+| | π₀.₅ | 80 · **80** | 40 · 50 |
 | | **ReCAST-WAM (ours)** | **90 · 80** | **60 · 70** |

@@ -35,32 +35,44 @@
 
 </div>
 
-> **一句话总结（TL;DR）** — 一个**零额外参数、零推理开销**的即插即用训练配方，让世界-动作模型（WAM）在强视觉杂物与场景偏移下依然稳健：**仅扰动当前观测（$t=0$）**，同时保持**未来视频与动作监督目标严格干净**。
+> **一句话总结（TL;DR）** — 一个**零额外参数、零推理开销**的即插即用训练配方，让世界-动作模型（WAM）在强视觉杂物与场景偏移下依然稳健：**仅扰动当前观测（t=0）**，同时保持**未来视频与动作监督目标严格干净**。
 
 在 50 任务 **RoboTwin 2.0**（仅用 Clean-50 微调，评测 `Clean→Random`）上，ReCAST-WAM 无需改结构即可跨三套 WAM 底座直接迁移：
 
 | 底座模型 | Clean→Random（基线 → ReCAST） | 提升 | 亮点 |
 | :--- | :---: | :---: | :--- |
 | **Fast-WAM** | `4.20%` → **`55.28%`** | **`+51.08%`** | Clean `79.84%` (+8.00%) |
-| **OpenWAM-$\alpha$** | `48.78%` → **`71.90%`** | **`+23.12%`** | Average `78.99%` (+10.38%) |
-| **InternW0-$\Delta$** | `72.50%` → **`80.88%`** | **`+8.38%`** | Clean `92.14%` · Avg `86.51%` |
+| **OpenWAM-α** | `48.78%` → **`71.90%`** | **`+23.12%`** | Average `78.99%` (+10.38%) |
+| **InternW0-Δ** | `72.50%` → **`80.88%`** | **`+8.38%`** | Clean `92.14%` · Avg `86.51%` |
 
 ---
 
-## 最新动态
+## 🔥 最新动态
 
 - **[2026/12]** 🚀 正式开源三套 WAM 底座的干净实现（[`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)），并附带面向 AI Coding Agents 的 **[通用底座快速适配指南](docs/AGENT_ADAPTATION_GUIDE.md)**。
 - **[2026/12]** 📄 论文发布于 arXiv：[arXiv:2612.46953](https://arxiv.org/abs/2612.46953)。
 
 ---
 
-## 为什么需要 ReCAST-WAM？
+## 💡 为什么需要 ReCAST-WAM？
 
 在干净演示上微调的 WAM 策略遇到桌面杂物、背景或光照变化时往往断崖式掉点；但在**共享因果 3D 视频 VAE** 下，朴素的在线数据增强会直接失效：
 
 - ❌ **整段视频混合（Full-clip mixing）** → 把无关杂物直接注入未来视频监督目标，污染世界预测。
 - ❌ **全段编码前修改首帧（Single-pass edit）** → 因果时间卷积会将供体特征泄露到未来隐变量中（最高可达 **20.99%** 隐变量偏移）。
-- ✅ **ReCAST-WAM** → 先对锚点片段施加时序一致的外观增强并完整编码，得到**严格无供体污染的未来目标**（**0.00%** 泄露）；再**仅对当前帧 $t=0$** 与同 batch 循环供体（`roll(1)`，$\alpha \sim \mathcal{U}(0, 0.4)$）做像素混合，并通过**同一个冻结 VAE 独立编码**，只替换当前条件隐变量。
+- ✅ **ReCAST-WAM** → 先对锚点片段施加时序一致的外观增强并完整编码，得到**严格无供体污染的未来目标**（**0.00%** 泄露）；再**仅对当前帧 t=0** 与同 batch 循环供体（`roll(1)`，α ~ U(0, 0.4)）做像素混合，并通过**同一个冻结 VAE 独立编码**，只替换当前条件隐变量。
+
+### 核心公式
+
+给定经过时序一致外观增强的锚点视频片段 $\bar{X}_i = (\bar{x}_{i,0}, \dots, \bar{x}_{i,T-1})$，ReCAST-WAM **仅对当前帧**（$t=0$）与同 batch 循环供体做像素混合，并通过同一个冻结视频 VAE **独立编码**当前条件与未来监督目标：
+
+$$
+\tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
+$$
+
+$$
+Z_i^+ = \mathcal{S}_+\!\left(E_{\mathrm{video}}(\bar{X}_i)\right), \qquad \tilde{c}_i = E_{\mathrm{current}}(\tilde{x}_{i,0})
+$$
 
 整个机制仅需 ~10 行训练循环代码，带来 **+4.75 dB PSNR** 更锐利的机械臂动态预测，且**测试期零开销**：
 
@@ -81,15 +93,15 @@ inputs, recast_metrics = replace_rgb_condition(self.architecture, inputs, batch,
 
 ---
 
-## 三套集成底座分支
+## 🌿 三套集成底座分支
 
 每个分支均基于各自官方上游仓库干净构建，仅集成 ReCAST-WAM 主实验配方：
 
 | 分支 | 底座模型 | 官方上游基线 | 核心 ReCAST-WAM 模块 |
 | --- | --- | --- | --- |
-| [**`main`**](../../tree/main) *（默认）* | **OpenWAM-$\alpha$** | [OpenWAM-Official/OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) (`1dcaeea`) | `openwam/dataloader/transforms/{video,photo_aug}.py`、`openwam/train/recast_mixup.py`、`configs/recast_robotwin.yaml` |
+| [**`main`**](../../tree/main) *（默认）* | **OpenWAM-α** | [OpenWAM-Official/OpenWAM](https://github.com/OpenWAM-Official/OpenWAM) (`1dcaeea`) | `openwam/dataloader/transforms/{video,photo_aug}.py`、`openwam/train/recast_mixup.py`、`configs/recast_robotwin.yaml` |
 | [**`FastWAM`**](../../tree/FastWAM) | **Fast-WAM** | [yuantianyuan01/FastWAM](https://github.com/yuantianyuan01/FastWAM) (`7faa711`) | `src/fastwam/datasets/recast_augmentation.py`、`src/fastwam/recast_mixup.py`、`configs/task/robotwin_recast.yaml` |
-| [**`InternW0-Delta`**](../../tree/InternW0-Delta) | **InternW0-$\Delta$** | [InternRobotics/InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`) | `src/wam/datasets/lerobot/rgb_augmentation.py`、`src/wam/training/{rgb_mixup,gpu_rgb}.py`、`configs/task/robotwin.yaml` |
+| [**`InternW0-Delta`**](../../tree/InternW0-Delta) | **InternW0-Δ** | [InternRobotics/InternW0-Delta](https://github.com/InternRobotics/InternW0-Delta) (`90801ba`) | `src/wam/datasets/lerobot/rgb_augmentation.py`、`src/wam/training/{rgb_mixup,gpu_rgb}.py`、`configs/task/robotwin.yaml` |
 
 ```bash
 # 切换不同底座分支：
@@ -100,7 +112,7 @@ git checkout InternW0-Delta   # InternW0-Delta
 
 ---
 
-## 快速适配到任意底座（人类 & AI Agents）
+## 🤖 快速适配到任意底座（人类 & AI Agents）
 
 我们在 [`docs/`](docs/) 中提供了两份精炼、独立的参考文档：
 
@@ -114,11 +126,11 @@ git checkout InternW0-Delta   # InternW0-Delta
 
 ---
 
-## 快速开始（`main` 分支 — OpenWAM）
+## 🚀 快速开始（`main` 分支 — OpenWAM）
 
 ### 1. 环境安装
 
-需要 Python $\ge 3.10$、PyTorch $\ge 2.7.1$（推荐 `timm==1.0.29` 以严格复现 RandAugment-Photo）：
+需要 Python ≥ 3.10、PyTorch ≥ 2.7.1（推荐 `timm==1.0.29` 以严格复现 RandAugment-Photo）：
 
 ```bash
 conda create -n recast-wam python=3.10 -y
@@ -184,7 +196,7 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 
 ---
 
-## 主要实验结果
+## 📊 主要实验结果
 
 ### RoboTwin 2.0（50 任务，仅 Clean-50 微调）
 
@@ -192,10 +204,10 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 | --- | --- | ---: | ---: | ---: |
 | **Fast-WAM**（[`FastWAM`](../../tree/FastWAM)） | Baseline（复现） | 71.84 | 4.20 | 38.02 |
 | **Fast-WAM**（[`FastWAM`](../../tree/FastWAM)） | **+ ReCAST-WAM（ours）** | 79.84 *(+8.00)* | **55.28** *(+51.08)* | 67.56 *(+29.54)* |
-| **OpenWAM-$\alpha$**（[`main`](../../tree/main)） | Baseline（复现） | 88.44 | 48.78 | 68.61 |
-| **OpenWAM-$\alpha$**（[`main`](../../tree/main)） | **+ ReCAST-WAM（ours）** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
-| **InternW0-$\Delta$**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | Baseline（官方权重） | 90.18 | 72.50 | 81.34 |
-| **InternW0-$\Delta$**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | **+ ReCAST-WAM（ours）** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
+| **OpenWAM-α**（[`main`](../../tree/main)） | Baseline（复现） | 88.44 | 48.78 | 68.61 |
+| **OpenWAM-α**（[`main`](../../tree/main)） | **+ ReCAST-WAM（ours）** | 86.08 *(-2.36)* | **71.90** *(+23.12)* | 78.99 *(+10.38)* |
+| **InternW0-Δ**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | Baseline（官方权重） | 90.18 | 72.50 | 81.34 |
+| **InternW0-Δ**（[`InternW0-Delta`](../../tree/InternW0-Delta)） | **+ ReCAST-WAM（ours）** | **92.14** *(+1.96)* | **80.88** *(+8.38)* | **86.51** *(+5.17)* |
 
 > **评测环境说明**：本文所有 RoboTwin 2.0 仿真结果均基于官方 [RoboTwin 2.0 稳定发布版（`release`）](https://github.com/RoboTwin-Platform/RoboTwin/releases/tag/release) 评测，而非最新的 XPolicyLab 评测版本。
 
@@ -207,10 +219,10 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 | 平台 | 方法 | 任务 1 Easy | 任务 1 Hard | 任务 2 Easy | 任务 2 Hard |
 | --- | --- | :---: | :---: | :---: | :---: |
 | **Dual-Piper** *（放鼠标 / 扔垃圾）* | OpenWAM | **100/100** | 50/50 | 92/**80** | 64/20 |
-| | $\pi_{0.5}$ | 80/80 | 70/70 | 84/50 | 88/**60** |
+| | π₀.₅ | 80/80 | 70/70 | 84/50 | 88/**60** |
 | | **ReCAST-WAM（ours）** | **100/100** | **90/90** | **96/80** | **90/60** |
 | **Franka** *（抓白萝卜 / 叠方块）* | OpenWAM | 80 | 60 | 20 | 0 |
-| | $\pi_{0.5}$ | 80 | **80** | 40 | 50 |
+| | π₀.₅ | 80 | **80** | 40 | 50 |
 | | **ReCAST-WAM（ours）** | **90** | **80** | **60** | **70** |
 
 </details>
@@ -220,7 +232,7 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 
 | 阶段 | 关键参数 |
 | --- | --- |
-| **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0`（全片段 $T$ 共享） |
+| **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0`（全片段 T 共享） |
 | **ClipAug** | `p=0.8`，组别 `("corrupt_only", "color_only", "both")`，`brightness/contrast/saturation=0.1`，`hue=0.02`，`gamma=[0.9, 1.1]`，`exposure=[-0.1, 0.1]` EV，`noise_std=0.01`，`crop_scale=[0.95, 1.0]`，`rotation=±3.0°` |
 | **RandAugment-Photo** | `p=1.0`，`timm==1.0.29`，`rand-m5-n2-p0.5`（`AutoContrast`、`Equalize`、`SharpnessIncreasing`、`PosterizeIncreasing`、`SolarizeIncreasing`） |
 | **当前帧 RGB Mixup** | 同卡 microbatch 循环供体 `roll(1)`，`alpha ~ Uniform(0.0, 0.4)`，FP32 插值 + `uint8` 舍入，冻结 VAE 独立单帧编码（`B=1` 或无效 mask 自动退化为 `alpha=0`） |
@@ -229,7 +241,7 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 
 ---
 
-## 引用
+## 📝 引用
 
 如果 ReCAST-WAM 对您的研究有所帮助，欢迎引用我们的论文：
 
@@ -243,7 +255,7 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 }
 ```
 
-## 致谢与许可证
+## 🙏 致谢与许可证
 
 本仓库基于以下三套优秀开源世界-动作模型代码库构建：
 - [OpenWAM](https://github.com/OpenWAM-Official/OpenWAM)（[`main`](../../tree/main) 分支）
