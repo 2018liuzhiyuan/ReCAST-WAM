@@ -67,11 +67,11 @@
 给定经过时序一致外观增强的 `T` 帧锚点视频片段，ReCAST-WAM **仅对当前帧**（`t = 0`）与**当前 micro-batch 内的前一个样本**做像素混合，并通过同一个冻结视频 VAE **独立编码**当前条件与未来监督目标：
 
 $$
-\tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
+\tilde{x}_{i,0} = (1 - \alpha_i)\,x_{i,0} + \alpha_i\,x_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
 $$
 
 $$
-Z_i = E_{\mathrm{VAE}}(\bar{x}_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
+Z_i = E_{\mathrm{VAE}}(x_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
 $$
 
 整个机制仅需 ~10 行训练循环代码，带来 **+4.75 dB PSNR** 更锐利的机械臂动态预测，且**测试期零开销**：

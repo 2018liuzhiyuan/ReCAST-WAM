@@ -67,11 +67,11 @@ WAMs fine-tuned on clean demos often collapse when table clutter, backgrounds, o
 Given a clip-consistent augmented anchor clip of `T` frames, ReCAST-WAM mixes **only the current frame** (`t = 0`) with the **preceding sample in the local micro-batch** and encodes the perturbed condition and clean future targets **separately** through the same frozen video VAE:
 
 $$
-\tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
+\tilde{x}_{i,0} = (1 - \alpha_i)\,x_{i,0} + \alpha_i\,x_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
 $$
 
 $$
-Z_i = E_{\mathrm{VAE}}(\bar{x}_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
+Z_i = E_{\mathrm{VAE}}(x_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
 $$
 
 The entire mechanism fits in ~10 lines of training-loop code—with **zero extra parameters**, **+4.75 dB PSNR** sharper robot-arm forecasting, and **zero test-time overhead**:
