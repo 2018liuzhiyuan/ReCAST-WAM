@@ -60,11 +60,11 @@ WAMs fine-tuned on clean demos often collapse when table clutter, backgrounds, o
 
 - ❌ **Mix the whole clip** → pollutes future video supervision targets with irrelevant donor clutter.
 - ❌ **Mix frame t=0 before full-clip encoding** → causal temporal convolutions leak donor features into future latents (up to **20.99%** latent shift).
-- ✅ **ReCAST-WAM** → replay clip-consistent appearance transforms across the anchor clip, encode it untouched for **donor-free future targets** (**0.00%** leakage), then mix *only* frame t=0 (`roll(1)`, α ~ U(0, 0.4)) and encode it separately through the **same frozen VAE**.
+- ✅ **ReCAST-WAM** → replay clip-consistent appearance transforms across the anchor clip, encode it untouched for **donor-free future targets** (**0.00%** leakage), then mix *only* frame t=0 with the preceding sample in the local micro-batch (α ~ U(0, 0.4)) and encode it separately through the **same frozen VAE**.
 
 ### Core Formulation
 
-Given a clip-consistent augmented anchor clip $\bar{X}_i = (\bar{x}_{i,0}, \dots, \bar{x}_{i,T-1})$, ReCAST-WAM mixes **only the current frame** ($t=0$) with a cyclic in-batch donor and encodes condition and future targets **separately** through the same frozen video VAE:
+Given a clip-consistent augmented anchor clip of `T` frames, ReCAST-WAM mixes **only the current frame** (`t = 0`) with the **preceding sample in the local micro-batch** and encodes the perturbed condition and clean future targets **separately** through the same frozen video VAE:
 
 $$
 \tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
@@ -83,7 +83,7 @@ The entire mechanism fits in ~10 lines of training-loop code—with **zero extra
 # 1. Encode the UNTOUCHED augmented clip first -> strictly donor-free future targets Z_i^+
 inputs = self.architecture.prepare_inputs(batch)
 
-# 2. Mix ONLY current frame (t=0) with cyclic donor roll(1), alpha ~ U(0.0, 0.4),
+# 2. Mix ONLY current frame (t=0) with the preceding sample in the micro-batch, alpha ~ U(0.0, 0.4),
 #    and separately encode with the SAME frozen VAE -> replaces ONLY first_frame_latents
 weights = coefficient_batch(
     batch, seed=self._run_seed, identity=(self._rank, epoch, batch_idx), alpha_min=0.0, alpha_max=0.4
@@ -235,7 +235,7 @@ Each policy is evaluated over 10 rollouts per task and setting. Dual-Piper repor
 | **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0` (shared across T) |
 | **ClipAug** | `p=0.8`, groups `("corrupt_only", "color_only", "both")`, `brightness/contrast/saturation=0.1`, `hue=0.02`, `gamma=[0.9, 1.1]`, `exposure=[-0.1, 0.1]` EV, `noise_std=0.01`, `crop_scale=[0.95, 1.0]`, `rotation=±3.0°` |
 | **RandAugment-Photo** | `p=1.0`, `timm==1.0.29`, `rand-m5-n2-p0.5` (`AutoContrast`, `Equalize`, `SharpnessIncreasing`, `PosterizeIncreasing`, `SolarizeIncreasing`) |
-| **Current-Frame RGB Mixup** | Cyclic donor `roll(1)`, `alpha ~ Uniform(0.0, 0.4)`, FP32 interpolation + `uint8` rounding, separate frozen VAE encode (`B=1` / invalid mask → `alpha=0`) |
+| **Current-Frame RGB Mixup** | Preceding sample in local micro-batch (`d(i) = (i - 1) mod B`), `alpha ~ Uniform(0.0, 0.4)`, FP32 interpolation + `uint8` rounding, separate frozen VAE encode (`B=1` / invalid mask → `alpha=0`) |
 
 </details>
 

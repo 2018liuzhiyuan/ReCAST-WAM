@@ -60,11 +60,11 @@
 
 - ❌ **整段视频混合（Full-clip mixing）** → 把无关杂物直接注入未来视频监督目标，污染世界预测。
 - ❌ **全段编码前修改首帧（Single-pass edit）** → 因果时间卷积会将供体特征泄露到未来隐变量中（最高可达 **20.99%** 隐变量偏移）。
-- ✅ **ReCAST-WAM** → 先对锚点片段施加时序一致的外观增强并完整编码，得到**严格无供体污染的未来目标**（**0.00%** 泄露）；再**仅对当前帧 t=0** 与同 batch 循环供体（`roll(1)`，α ~ U(0, 0.4)）做像素混合，并通过**同一个冻结 VAE 独立编码**，只替换当前条件隐变量。
+- ✅ **ReCAST-WAM** → 先对锚点片段施加时序一致的外观增强并完整编码，得到**严格无供体污染的未来目标**（**0.00%** 泄露）；再**仅对当前帧 t=0** 与当前 micro-batch 内的前一个样本（α ~ U(0, 0.4)）做像素混合，并通过**同一个冻结 VAE 独立编码**，只替换当前条件隐变量。
 
 ### 核心公式
 
-给定经过时序一致外观增强的锚点视频片段 $\bar{X}_i = (\bar{x}_{i,0}, \dots, \bar{x}_{i,T-1})$，ReCAST-WAM **仅对当前帧**（$t=0$）与同 batch 循环供体做像素混合，并通过同一个冻结视频 VAE **独立编码**当前条件与未来监督目标：
+给定经过时序一致外观增强的 `T` 帧锚点视频片段，ReCAST-WAM **仅对当前帧**（`t = 0`）与**当前 micro-batch 内的前一个样本**做像素混合，并通过同一个冻结视频 VAE **独立编码**当前条件与未来监督目标：
 
 $$
 \tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}, \qquad d(i) = (i - 1) \bmod B, \qquad \alpha_i \sim \mathcal{U}(0, 0.4)
@@ -83,7 +83,7 @@ $$
 # 1. 先编码未混合的增强锚点整段视频 -> 严格干净的未来监督目标 Z_i^+
 inputs = self.architecture.prepare_inputs(batch)
 
-# 2. 仅混合当前帧 (t=0)（循环供体 roll(1)，alpha ~ U(0.0, 0.4)），
+# 2. 仅将当前帧 (t=0) 与当前 micro-batch 内的前一个样本混合（alpha ~ U(0.0, 0.4)），
 #    用同一个冻结 VAE 单独编码 -> 仅替换 first_frame_latents
 weights = coefficient_batch(
     batch, seed=self._run_seed, identity=(self._rank, epoch, batch_idx), alpha_min=0.0, alpha_max=0.4
@@ -235,7 +235,7 @@ ReCAST-WAM 严格只在**训练阶段**生效，对推理与部署**零改动**�
 | **Color Jitter** | `brightness=0.2, contrast=0.2, saturation=0.2, hue=0.0`（全片段 T 共享） |
 | **ClipAug** | `p=0.8`，组别 `("corrupt_only", "color_only", "both")`，`brightness/contrast/saturation=0.1`，`hue=0.02`，`gamma=[0.9, 1.1]`，`exposure=[-0.1, 0.1]` EV，`noise_std=0.01`，`crop_scale=[0.95, 1.0]`，`rotation=±3.0°` |
 | **RandAugment-Photo** | `p=1.0`，`timm==1.0.29`，`rand-m5-n2-p0.5`（`AutoContrast`、`Equalize`、`SharpnessIncreasing`、`PosterizeIncreasing`、`SolarizeIncreasing`） |
-| **当前帧 RGB Mixup** | 同卡 microbatch 循环供体 `roll(1)`，`alpha ~ Uniform(0.0, 0.4)`，FP32 插值 + `uint8` 舍入，冻结 VAE 独立单帧编码（`B=1` 或无效 mask 自动退化为 `alpha=0`） |
+| **当前帧 RGB Mixup** | 当前 micro-batch 内的前一个样本（`d(i) = (i - 1) mod B`），`alpha ~ Uniform(0.0, 0.4)`，FP32 插值 + `uint8` 舍入，冻结 VAE 独立单帧编码（`B=1` 或无效 mask 自动退化为 `alpha=0`） |
 
 </details>
 
