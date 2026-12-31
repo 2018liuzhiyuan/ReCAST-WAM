@@ -2,7 +2,7 @@
 
 <h1>ReCAST-WAM: Rethinking Conditioning and Supervision Targets<br>for Robust World-Action Modeling</h1>
 
-<p><strong><em>扰动当下，保全未来。（Perturb the Present. Preserve the Future.）</em></strong></p>
+<p><strong><em>乱其所见，守其所行。（Perturb the Present. Preserve the Future.）</em></strong></p>
 
 <p>
   <a href="README.md">English</a> &nbsp;|&nbsp; <strong>中文</strong>
