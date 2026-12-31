@@ -71,7 +71,7 @@ $$
 $$
 
 $$
-Z_i^+ = \mathcal{S}_+\left(E_{\mathrm{video}}(\bar{X}_i)\right), \qquad \tilde{c}_i = E_{\mathrm{current}}(\tilde{x}_{i,0})
+Z_i = E_{\mathrm{VAE}}(\bar{x}_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
 $$
 
 整个机制仅需 ~10 行训练循环代码，带来 **+4.75 dB PSNR** 更锐利的机械臂动态预测，且**测试期零开销**：

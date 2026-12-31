@@ -71,7 +71,7 @@ $$
 $$
 
 $$
-Z_i^+ = \mathcal{S}_+\left(E_{\mathrm{video}}(\bar{X}_i)\right), \qquad \tilde{c}_i = E_{\mathrm{current}}(\tilde{x}_{i,0})
+Z_i = E_{\mathrm{VAE}}(\bar{x}_{i,0:T-1}), \qquad Z_i^+ = Z_{i,\,1:}, \qquad \tilde{c}_i = E_{\mathrm{VAE}}(\tilde{x}_{i,0})
 $$
 
 The entire mechanism fits in ~10 lines of training-loop code—with **zero extra parameters**, **+4.75 dB PSNR** sharper robot-arm forecasting, and **zero test-time overhead**:
