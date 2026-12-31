@@ -22,7 +22,7 @@ Applying standard online visual augmentation naively to a WAM with a **shared ca
    $$\alpha_i \sim \mathcal{U}(0, 0.4), \qquad \tilde{x}_{i,0} = (1 - \alpha_i)\,\bar{x}_{i,0} + \alpha_i\,\bar{x}_{d(i),0}.$$
    A single scalar $\alpha_i$ is shared across all pixels and camera views so the anchor retains at least 60% weight everywhere.
 3. **Separate encoding of conditions and targets**: encode the untouched augmented clip $\bar{X}_i$ first to obtain future video supervision targets $Z_i^+$, then independently encode the single mixed current frame $\tilde{x}_{i,0}$ through the **same frozen VAE** to obtain the perturbed condition $\tilde{c}_i$:
-   $$Z_i^+ = \mathcal{S}_+\!\left(E_{\mathrm{video}}(\bar{X}_i)\right), \qquad \tilde{c}_i = E_{\mathrm{current}}(\tilde{x}_{i,0}).$$
+   $$Z_i^+ = \mathcal{S}_+\left(E_{\mathrm{video}}(\bar{X}_i)\right), \qquad \tilde{c}_i = E_{\mathrm{current}}(\tilde{x}_{i,0}).$$
    Only the current condition latent is replaced. Actions $U_i$, proprioception $p_i$, language instructions $\ell_i$, future video targets $Z_i^+$, and all validity masks $m_i$ remain strictly anchored to sample $i$.
 
 ---
