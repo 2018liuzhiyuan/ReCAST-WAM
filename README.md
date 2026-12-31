@@ -56,7 +56,7 @@ Trained exclusively on clean demonstrations (50 RoboTwin 2.0 tasks, Clean-50), R
 
 ## 🔥 News
 
-- **[2026/12]** 🚀 Official implementation released across three WAM backbones ([`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)), together with our [Integration Guide](docs/AGENT_ADAPTATION_GUIDE.md).
+- **[2026/12]** 🚀 Official implementation released across three WAM backbones ([OpenWAM](../../tree/main) / [FastWAM](../../tree/FastWAM) / [InternW0-Delta](../../tree/InternW0-Delta)), together with our [Integration Guide](docs/AGENT_ADAPTATION_GUIDE.md).
 - **[2026/12]** 📄 Paper released on arXiv: [arXiv:2612.46953](https://arxiv.org/abs/2612.46953).
 
 ---

@@ -56,7 +56,7 @@
 
 ## 🔥 最新动态
 
-- **[2026/12]** 🚀 正式开源三套 WAM 底座官方实现（[`main`](../../tree/main) / [`FastWAM`](../../tree/FastWAM) / [`InternW0-Delta`](../../tree/InternW0-Delta)），并附带 [底座集成指南](docs/AGENT_ADAPTATION_GUIDE.md)。
+- **[2026/12]** 🚀 正式开源三套 WAM 底座官方实现（[OpenWAM](../../tree/main) / [FastWAM](../../tree/FastWAM) / [InternW0-Delta](../../tree/InternW0-Delta)），并附带 [底座集成指南](docs/AGENT_ADAPTATION_GUIDE.md)。
 - **[2026/12]** 📄 论文发布于 arXiv：[arXiv:2612.46953](https://arxiv.org/abs/2612.46953)。
 
 ---
